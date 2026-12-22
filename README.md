@@ -4,12 +4,16 @@ Local Home Assistant app for Tesla Fleet API (Europe), built with C# / ASP.NET C
 
 ## Installation and updates
 
-1. Extract the archive and copy the complete `tesla_service` directory into the existing Home Assistant `addons` (or `local_apps`) directory, not `/config`. `config.yaml` must be immediately inside `addons/tesla_service`.
-2. In HA, go to Settings > Apps > Install app. Check for updates in the store menu to load local apps.
-3. Install or update Tesla Service, then start it. The Supervisor builds the Docker image using the internet connection for the .NET base images, NuGet and the pinned Tesla command proxy.
-4. Open the private web interface through HA Ingress. For an update, replace the files and use the normal update workflow. **Do not uninstall:** uninstalling deletes the persistent app data. A backup can preserve the data.
+[![Add repository to Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fat-andreas%2Fhome-assistant-tesla-service-local)
 
-If the store detects a new version but the UI does not offer the update, `ha apps update local_tesla_service` can apply the Supervisor update. To rebuild an already-installed version, use the app Rebuild action. A rebuild alone does not necessarily advance the Supervisor version.
+1. Click the button above or open **Settings > Apps > App Store > Repositories** and add `https://github.com/at-andreas/home-assistant-tesla-service-local`.
+2. Refresh the app store, select **Tesla Service**, and click **Install**.
+3. Configure and start the app. The Supervisor builds the Docker image using the internet connection for the .NET base images, NuGet and the pinned Tesla command proxy.
+4. Open the private web interface through HA Ingress.
+
+Install new versions through the normal App Store update workflow. To rebuild an already-installed version, use the app Rebuild action. A rebuild alone does not necessarily advance the Supervisor version.
+
+**Do not uninstall to update:** uninstalling deletes persistent app data. Keep a backup.
 
 The app needs no HA API token, `/config` access or privileged mode. `/ssl` is read-only for a public telemetry certificate. The private UI is served exclusively through HA Ingress (internal port 8099). Public callback port 8100 is disabled by default.
 
@@ -63,18 +67,18 @@ Enable the host mapping for `8100/tcp` in the HA app's network settings. The sep
 Add a host route to your existing Cloudflare Tunnel, preserving all other hosts. Example for the locally managed Cloudflared app:
 
 ```yaml
-external_hostname: ha.akweb.at
+external_hostname: ha.example.com
 additional_hosts:
-  - hostname: tesla.akweb.at
+  - hostname: tesla.example.com
     service: http://192.168.0.10:8100
 ```
 
 For a remotely managed tunnel, configure the equivalent public hostname route. Check the following URLs after DNS and HTTPS become active:
 
-- `https://tesla.akweb.at/.well-known/appspecific/com.tesla.3p.public-key.pem`: public PEM key (HTTP 200).
-- `https://tesla.akweb.at/oauth/callback`: without state/code, an OAuth error is expected.
-- `https://tesla.akweb.at/health`: liveness JSON with service version.
-- `https://tesla.akweb.at/` or `/status`: public status page and implemented API catalogue.
+- `https://tesla.example.com/.well-known/appspecific/com.tesla.3p.public-key.pem`: public PEM key (HTTP 200).
+- `https://tesla.example.com/oauth/callback`: without state/code, an OAuth error is expected.
+- `https://tesla.example.com/health`: liveness JSON with service version.
+- `https://tesla.example.com/` or `/status`: public status page and implemented API catalogue.
 
 Other public paths are blocked. The private interface is not published by this route. No additional NAT forwarding is needed for OAuth. TLS and the registered Tesla app domain must match the configured host.
 
@@ -130,7 +134,7 @@ Enable `mqtt_controls: true` only after a manual signed command has succeeded. D
 
 ## Local Fleet Telemetry receiver (public IP)
 
-The separate `tesla_fleet_telemetry` HA app runs the official receiver directly on the same HA host. Follow its README. Use a publicly reachable DNS-only hostname and forward only the external receiver port. Keep the existing OAuth callback and public key endpoint unchanged.
+The separate `tesla_fleet_telemetry` HA app runs the official receiver directly on the same HA host. Follow the [Fleet Telemetry receiver README](https://github.com/at-andreas/home-assistant-tesla-fleet-telemetry-local). Use a publicly reachable DNS-only hostname and forward only the external receiver port. Keep the existing OAuth callback and public key endpoint unchanged.
 
 Set `telemetry_mqtt_source: local` in Tesla Service to receive the raw stream from the already configured local MQTT broker. The service subscribes to `tesla/telemetry/+/v/+` and connectivity events, restricted in processing to the selected VIN. Use `telemetry_host` and `telemetry_port` for the **external** vehicle endpoint and `telemetry_ca_file` for the public CA in /ssl. Remote MQTT fields are unused in local mode. The private UI distinguishes the broker connection, last reported vehicle connectivity and last recognized signal; broker connectivity alone is not proof of streaming.
 
@@ -165,7 +169,7 @@ Core components:
 - `VehicleOperations.cs`, `CommandProxy.cs`: validated vehicle commands and signing.
 - `VehicleFields.cs`, `MqttBridge.cs`: decoding, units, discovery and data merging.
 
-For each release bump `config.yaml`, `TeslaService.csproj`, the release markers and asset URLs in `TeslaUi.html`/`TeslaUi.js`, and `CHANGELOG.md`. Do not change the app slug or data paths.
+For each release, bump `tesla_service/config.yaml`, `TeslaService.csproj`, the release markers and asset URLs in `TeslaUi.html`/`TeslaUi.js`, and `CHANGELOG.md`. Do not change the app slug or data paths.
 
 ## Security and verification
 
