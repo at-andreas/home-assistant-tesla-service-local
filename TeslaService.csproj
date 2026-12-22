@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Version>0.3.8</Version>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="TeslaUi.html" LogicalName="TeslaUi.html" />
+    <EmbeddedResource Include="TeslaUi.js" LogicalName="TeslaUi.js" />
+    <EmbeddedResource Include="TeslaUi.css" LogicalName="TeslaUi.css" />
+    <EmbeddedResource Include="resources-en.json" LogicalName="resources-en.json" />
+    <EmbeddedResource Include="resources-de.json" LogicalName="resources-de.json" />
+    <EmbeddedResource Include="telemetry-catalog.json" LogicalName="telemetry-catalog.json" />
+    <EmbeddedResource Include="legacy-entity-ids.json" LogicalName="legacy-entity-ids.json" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="MQTTnet" Version="5.2.0.1603" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="[[loc:language_code]]">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tesla Service 0.3.8</title>
+  <meta name="tesla-ui-version" content="0.3.8">
+  <link rel="stylesheet" href="tesla-ui-0.3.8.css">
+  <script defer src="tesla-resources-0.3.8.js"></script>
+  <script defer src="tesla-ui-0.3.8.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <div><h1>Tesla Service</h1><p>[[loc:header]] <span id="serviceVersion">–</span></p></div>
+      <span class="pill" id="statusBadge">[[loc:loading]]</span>
+    </header>
+    <div id="notice" role="status" aria-live="polite" hidden></div>
+    <section class="grid">
+      <article>
+        <h2>[[loc:registration]]</h2>
+        <p>[[loc:registration_help]]</p>
+        <dl><dt>App-Domain</dt><dd id="domain">–</dd><dt>OAuth-Callback</dt><dd id="callback">–</dd></dl>
+        <div class="actions">
+          <a class="button" href="api/public-key" download="com.tesla.3p.public-key.pem">[[loc:public_key_download]]</a>
+          <button id="register" disabled>[[loc:register_app]]</button>
+        </div>
+        <p class="quiet">[[loc:key_path]] <code>/.well-known/appspecific/com.tesla.3p.public-key.pem</code></p>
+      </article>
+      <article>
+        <h2>[[loc:sign_in]]</h2>
+        <dl><dt>[[loc:token_expiry]]</dt><dd id="expiry">–</dd><dt>Status</dt><dd id="authMessage">–</dd><dt>[[loc:requested_scopes]]</dt><dd id="scope">–</dd></dl>
+        <div class="actions">
+          <button id="login" class="primary" disabled>[[loc:start_sign_in]]</button>
+          <a id="loginLink" class="button primary" href="#" target="_blank" rel="noopener noreferrer" hidden>[[loc:sign_in_link]]</a>
+          <button id="refresh" disabled>[[loc:refresh_token]]</button>
+        </div>
+        <p class="quiet">[[loc:sign_in_help]]</p>
+      </article>
+    </section>
+    <article>
+      <div class="section-head"><div><h2>[[loc:vehicle_data]]</h2><p>[[loc:vehicle_data_help]]</p></div><button id="vehicles" disabled>[[loc:retrieve_vehicles]]</button></div>
+      <div class="vehicle-row"><label for="vehicleSelect">[[loc:vehicle]]</label><select id="vehicleSelect" disabled><option value="">[[loc:retrieve_vehicles_first]]</option></select></div>
+      <div class="actions">
+        <button id="vehicleStatus" disabled>[[loc:check_status]]</button>
+        <button id="wake" class="primary" disabled>[[loc:control_wake]]</button>
+        <button id="local" disabled>[[loc:open_local_cache]]</button>
+        <button id="fetch" class="primary" disabled>[[loc:retrieve_tesla_cache]]</button>
+        <button id="live" disabled>[[loc:retrieve_live_data]]</button>
+      </div>
+      <div class="vehicle-row"><label for="liveBlock">[[loc:live_data_block]]</label><select id="liveBlock" disabled>
+        <option value="default">[[loc:live_block_default]]</option>
+        <option value="combined">[[loc:live_block_combined]]</option>
+        <option value="charge_state">[[loc:live_block_charge]] (charge_state)</option>
+        <option value="climate_state">[[loc:live_block_climate]] (climate_state)</option>
+        <option value="vehicle_state">[[loc:live_block_vehicle]] (vehicle_state)</option>
+        <option value="closures_state">[[loc:live_block_closures]] (closures_state)</option>
+        <option value="drive_state">[[loc:live_block_drive]] (drive_state)</option>
+        <option value="gui_settings">gui_settings</option>
+        <option value="vehicle_config">vehicle_config</option>
+        <option value="charge_schedule_data">charge_schedule_data</option>
+        <option value="preconditioning_schedule_data">preconditioning_schedule_data</option>
+        <option value="location_data">location_data</option>
+      </select></div>
+      <div class="section-head"><span>[[loc:vehicle_status_label]] <strong id="vehicleState">–</strong></span><span class="quiet">[[loc:request_count_label]] <strong id="requestCount">0</strong></span></div>
+      <p class="quiet">[[loc:api_cost_help]]</p>
+      <div id="snapshot" hidden>
+        <div class="section-head"><h3>[[loc:last_request]]</h3><span id="fetched" class="quiet"></span></div>
+        <p class="quiet" id="requestedBlocks" hidden></p>
+        <p id="returnedBlocks"></p>
+        <p id="missingBlocks" hidden></p>
+        <div class="metrics" id="metrics"></div>
+        <details><summary>[[loc:show_json]]</summary><pre id="raw"></pre></details>
+      </div>
+    </article>
+    <article>
+      <div class="section-head"><div><h2>[[loc:automatic_refresh]]</h2><p>[[loc:automatic_refresh_help]]</p></div><span class="pill" id="pollBadge">[[loc:inactive]]</span></div>
+      <div class="poll-fields">
+        <label for="pollInterval">[[loc:interval_minutes]]<input type="number" min="1" max="60" step="1" id="pollInterval" value="5"></label>
+        <label for="pollMode">[[loc:polling_mode]]<select id="pollMode"><option value="live_when_online">[[loc:live_or_cache]]</option><option value="cache_only">[[loc:cache_only]]</option><option value="wake_and_live">[[loc:wake_and_live]]</option></select></label>
+      </div>
+      <p class="quiet" id="wakeHint" hidden>[[loc:wake_interval_help]]</p>
+      <div class="actions">
+        <button id="pollStart" class="primary" disabled>[[loc:enable_save]]</button>
+        <button id="pollStop" disabled>[[loc:disable]]</button>
+      </div>
+      <dl><dt>[[loc:active_setting]]</dt><dd id="pollInfo">–</dd><dt>[[loc:last_request]]</dt><dd id="pollLast">–</dd><dt>[[loc:next_request]]</dt><dd id="pollNext">–</dd></dl>
+      <p class="quiet">[[loc:poll_cost_help]]</p>
+    </article>
+    <article>
+      <div class="section-head"><div><h2>Home Assistant / MQTT</h2><p>[[loc:mqtt_help]]</p></div><span class="pill" id="mqttBadge">–</span></div>
+      <dl><dt>[[loc:entities_published]]</dt><dd id="mqttCount">–</dd><dt>[[loc:telemetry_mqtt_link]]</dt><dd id="telemetryLinkState">–</dd><dt>[[loc:telemetry_source]]</dt><dd id="telemetrySource">–</dd><dt>[[loc:telemetry_vehicle_link]]</dt><dd id="telemetryVehicleState">–</dd><dt>[[loc:telemetry_last_signal]]</dt><dd id="telemetryLastSignal">–</dd><dt>[[loc:signals_received]]</dt><dd id="telemetryCount">–</dd><dt>Status</dt><dd id="mqttMessage">–</dd></dl>
+      <p class="quiet">[[loc:mqtt_configuration_help]]</p>
+    </article>
+    <article>
+      <div class="section-head"><div><h2>[[loc:vehicle_controls]]</h2><p>[[loc:vehicle_controls_help]]</p></div><span class="pill" id="signerBadge">–</span></div>
+      <div class="actions"><a id="pairKey" class="button" rel="noopener noreferrer" target="_blank" hidden>[[loc:pair_virtual_key]]</a><button id="fleetStatus" disabled>[[loc:check_fleet_status]]</button></div>
+      <div class="vehicle-row"><label for="commandSelect">[[loc:command]]</label><select id="commandSelect" disabled><option value="">[[loc:select_command]]</option></select></div>
+      <label for="commandParams">Parameter (JSON)</label><textarea id="commandParams" rows="4">{}</textarea>
+      <div class="actions"><button id="sendCommand" class="primary" disabled>[[loc:send_command]]</button></div>
+      <p class="quiet">[[loc:command_help]]</p><p class="quiet">[[loc:confirmation_settings]] <a href="https://developer.tesla.com/docs/fleet-api/endpoints/vehicle-commands" target="_blank" rel="noopener noreferrer">[[loc:command_documentation]]</a></p>
+      <div class="vehicle-row"><label for="readSelect">[[loc:additional_api_request]]</label><select id="readSelect" disabled></select><button id="readEndpoint" disabled>[[loc:read]]</button></div>
+      <div id="readParameters" class="poll-fields" hidden>
+        <label id="readItemRow" hidden>[[loc:item_id]]<input id="readItemId" type="text" maxlength="128"></label>
+        <label id="readPageRow" hidden>[[loc:page_number]]<input id="readPage" type="number" min="1" max="1000" value="1"></label>
+      </div>
+      <pre id="operationResult" hidden></pre>
+    </article>
+    <article>
+      <h2>Fleet Telemetry</h2>
+      <p>[[loc:telemetry_help]]</p>
+      <div class="vehicle-row"><label for="telemetryProfile">[[loc:telemetry_profile]]</label><select id="telemetryProfile">
+        <option value="everyday">[[loc:profile_everyday]]</option>
+        <option value="extended">[[loc:profile_extended]]</option>
+        <option value="all">[[loc:profile_all]]</option>
+        <option value="custom">[[loc:profile_custom]]</option>
+      </select></div>
+      <p class="quiet">[[loc:profile_help]] <span id="profileCount"></span></p>
+      <div class="vehicle-row"><label for="telemetryFields">[[loc:telemetry_signal_intervals]]</label></div>
+      <textarea id="telemetryFields" rows="10" spellcheck="false">{}</textarea>
+      <div class="actions"><button id="configureTelemetry" class="primary" disabled>[[loc:configure_streaming]]</button><button id="removeTelemetry" disabled>[[loc:remove_streaming]]</button></div>
+      <p class="quiet">[[loc:telemetry_configuration_help]]</p>
+    </article>
+  </main>
+</body>
+</html>

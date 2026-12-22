@@ -1,0 +1,37 @@
+{
+  "suffixes": {
+    "battery_level": "batteriestand",
+    "battery_range": "batteriereichweite",
+    "charging_status": "ladestatus",
+    "charger_power": "ladegerat_leistung",
+    "charger_voltage": "ladegerat_spannung",
+    "charger_current": "ladegerat_stromstarke",
+    "charge_limit": "ladelimit",
+    "charge_current": "ladestromstarke",
+    "charge_energy": "ladeenergie_hinzugefugt",
+    "charge_rate": "ladegeschwindigkeit",
+    "inside_temperature": "innentemperatur",
+    "outside_temperature": "aussentemperatur",
+    "location": "standort",
+    "wake": "wecken",
+    "refresh": "aktualisieren",
+    "lock": "schloss",
+    "charge_port": "ladeanschluss_klappe",
+    "charging": "aufladung",
+    "sentry": "wachter_modus",
+    "front_left_seat_heater": "sitzheizung_vorne_links",
+    "front_right_seat_heater": "sitzheizung_vorne_rechts",
+    "climate": "klima"
+  },
+  "entity_ids": {
+    "usable_battery_level": "sensor.nutzbarer_batteriestand",
+    "odometer": "sensor.kilometerzahler",
+    "front_left_tire_pressure": "sensor.reifendruck_vorne_links",
+    "front_right_tire_pressure": "sensor.reifendruck_vorne_rechts",
+    "rear_left_tire_pressure": "sensor.reifendruck_hinten_links",
+    "rear_right_tire_pressure": "sensor.reifendruck_hinten_rechts",
+    "speed": "sensor.geschwindigkeit",
+    "power": "sensor.leistung",
+    "arrival_soc": "sensor.ladezustand_bei_ankunft"
+  }
+}

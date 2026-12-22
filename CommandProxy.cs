@@ -1,0 +1,93 @@
+using System.Diagnostics;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using System.Text.Json;
+
+public sealed class CommandProxy(TeslaClient tesla,TeslaOptions options,ILogger<CommandProxy> logger) : BackgroundService {
+    public const string UpstreamVersion = "0.4.1";
+    private readonly object _gate = new();
+    private Process? _process;
+    private HttpClient? _http;
+    public bool Ready { get { lock (_gate) return _http is not null && _process is { HasExited:false }; } }
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken) {
+        if (!options.Configured) return;
+        var folder = Directory.CreateTempSubdirectory("tesla-sign-").FullName;
+        try {
+            using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+            var request = new CertificateRequest("CN=localhost",key,HashAlgorithmName.SHA256);
+            var san = new SubjectAlternativeNameBuilder(); san.AddDnsName("localhost"); san.AddIpAddress(IPAddress.Loopback);
+            request.CertificateExtensions.Add(san.Build());
+            using var certificate = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddMinutes(-5),DateTimeOffset.UtcNow.AddYears(5));
+            var certPath=Path.Combine(folder,"tls.crt"); var tlsKey=Path.Combine(folder,"tls.key");
+            var commandKey=Path.Combine(folder,"command.key");
+            File.WriteAllText(certPath,certificate.ExportCertificatePem());
+            File.WriteAllText(tlsKey,key.ExportECPrivateKeyPem());
+            File.WriteAllText(commandKey,tesla.CommandKeyPem());
+            foreach (var path in new[]{certPath,tlsKey,commandKey})
+                File.SetUnixFileMode(path,UnixFileMode.UserRead|UnixFileMode.UserWrite);
+            var pin=certificate.GetCertHash(HashAlgorithmName.SHA256);
+            using var handler=new HttpClientHandler {
+                AllowAutoRedirect=false,
+                UseProxy=false,
+                ServerCertificateCustomValidationCallback=(_,cert,_,_) =>
+                    cert is not null && CryptographicOperations.FixedTimeEquals(pin,cert.GetCertHash(HashAlgorithmName.SHA256))
+            };
+            using var http=new HttpClient(handler){BaseAddress=new Uri("https://127.0.0.1:4443"),Timeout=TimeSpan.FromSeconds(35)};
+            while (!stoppingToken.IsCancellationRequested) {
+                try {
+                    var start=new ProcessStartInfo("/usr/local/bin/tesla-http-proxy"){
+                        UseShellExecute=false,RedirectStandardOutput=true,RedirectStandardError=true
+                    };
+                    start.Environment["TESLA_HTTP_PROXY_HOST"]="127.0.0.1";
+                    start.Environment["TESLA_HTTP_PROXY_PORT"]="4443";
+                    start.Environment["TESLA_HTTP_PROXY_TLS_CERT"]=certPath;
+                    start.Environment["TESLA_HTTP_PROXY_TLS_KEY"]=tlsKey;
+                    start.Environment["TESLA_KEY_FILE"]=commandKey;
+                    start.Environment["TESLA_HTTP_PROXY_TIMEOUT"]="25s";
+                    start.Environment["TESLA_VERBOSE"]="false";
+                    using var proc=Process.Start(start) ?? throw new InvalidOperationException();
+                    // Drain SDK output without forwarding URLs, VINs or payloads into logs.
+                    proc.OutputDataReceived+=(_,_)=>{}; proc.ErrorDataReceived+=(_,_)=>{};
+                    proc.BeginOutputReadLine();proc.BeginErrorReadLine();
+                    lock (_gate) {_process=proc;_http=http;}
+                    try { await proc.WaitForExitAsync(stoppingToken); }
+                    finally {
+                        lock (_gate) {_process=null;_http=null;}
+                        if (!proc.HasExited) {proc.Kill(entireProcessTree:true);await proc.WaitForExitAsync();}
+                    }
+                } catch (OperationCanceledException) when(stoppingToken.IsCancellationRequested) {break;}
+                  catch (Exception) {logger.LogWarning("Tesla command proxy unavailable; retry in 15 seconds.");}
+                if (!stoppingToken.IsCancellationRequested) await Task.Delay(TimeSpan.FromSeconds(15),stoppingToken);
+            }
+        } catch (OperationCanceledException) when(stoppingToken.IsCancellationRequested) {}
+          catch (Exception) {logger.LogError("Tesla command proxy initialization failed.");}
+        finally {Directory.Delete(folder,true);}
+    }
+    public async Task<JsonElement> Post(string path,object body) {
+        HttpClient http;
+        lock (_gate) http=_http ?? throw new ServiceError(L10n.Get("signer_not_ready"),503);
+        using var req=new HttpRequestMessage(HttpMethod.Post,path) {Content=JsonContent.Create(body)};
+        req.Headers.Authorization=new AuthenticationHeaderValue("Bearer",await tesla.AccessToken());
+        tesla.CountFleetRequest();
+        try {
+            using var response=await http.SendAsync(req);
+            var statusCode=(int)response.StatusCode;
+            if (!response.IsSuccessStatusCode)
+                throw new ServiceError(L10n.Get("command_http_error",statusCode),statusCode is >=400 and <500?statusCode:502);
+            using var doc=JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            if (doc.RootElement.TryGetProperty("response",out var result) && result.ValueKind==JsonValueKind.Object &&
+                result.TryGetProperty("result",out var ok) && ok.ValueKind==JsonValueKind.False)
+                {
+                var reason=result.TryGetProperty("reason",out var error)&&error.ValueKind==JsonValueKind.String?error.GetString():"";
+                var safe=reason is not null&&System.Text.RegularExpressions.Regex.IsMatch(reason,"^[a-zA-Z0-9_ .-]{1,120}$")?": "+reason:"";
+                throw new ServiceError(L10n.Get("command_rejected",safe),409);
+            }
+            return doc.RootElement.Clone();
+        } catch (HttpRequestException) {throw new ServiceError(L10n.Get("signer_unreachable"),503);}
+          catch (TaskCanceledException) {throw new ServiceError(L10n.Get("command_timeout"),504);}
+          catch (JsonException) {throw new ServiceError(L10n.Get("signer_invalid_response"),502);}
+    }
+}

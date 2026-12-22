@@ -1,0 +1,1435 @@
+{
+  "source": "https://developer.tesla.com/docs/fleet-api/fleet-telemetry/available-data",
+  "retrieved": "2026-12-21",
+  "fields": [
+    {
+      "name": "AccessoryRail",
+      "category": "Vehicle State",
+      "type": "boolean"
+    },
+    {
+      "name": "ACChargingEnergyIn",
+      "category": "Charging",
+      "type": "real"
+    },
+    {
+      "name": "ACChargingPower",
+      "category": "Charging",
+      "type": "real",
+      "rest": "charge_state.charger_power"
+    },
+    {
+      "name": "AutomaticBlindSpotCamera",
+      "category": "Safety",
+      "type": "boolean"
+    },
+    {
+      "name": "AutomaticEmergencyBrakingOff",
+      "category": "Safety",
+      "type": "boolean"
+    },
+    {
+      "name": "AutomaticEmergencyBrakingState",
+      "category": "Safety",
+      "type": "AutomaticEmergencyBrakingStateValue enum"
+    },
+    {
+      "name": "AutoSeatClimateLeft",
+      "category": "Climate",
+      "type": "boolean",
+      "rest": "climate_state.auto_seat_climate_left"
+    },
+    {
+      "name": "AutoSeatClimateRight",
+      "category": "Climate",
+      "type": "boolean",
+      "rest": "climate_state.auto_seat_climate_right"
+    },
+    {
+      "name": "BatteryHeaterOn",
+      "category": "Charging",
+      "type": "boolean",
+      "rest": "climate_state.battery_heater_on"
+    },
+    {
+      "name": "BatteryLevel",
+      "category": "Charging",
+      "type": "real",
+      "rest": "charge_state.battery_level"
+    },
+    {
+      "name": "BlindSpotCollisionWarningChime",
+      "category": "Safety",
+      "type": "boolean"
+    },
+    {
+      "name": "BmsFullchargecomplete",
+      "category": "Charging",
+      "type": "boolean"
+    },
+    {
+      "name": "BMSState",
+      "category": "Charging",
+      "type": "BMSStateValue enum"
+    },
+    {
+      "name": "BrakePedal",
+      "category": "Driving",
+      "type": "boolean"
+    },
+    {
+      "name": "BrakePedalPos",
+      "category": "Driving",
+      "type": "real"
+    },
+    {
+      "name": "BrickSocMinPercent",
+      "category": "Charging",
+      "type": "real"
+    },
+    {
+      "name": "BrickVoltageMax",
+      "category": "Charging",
+      "type": "real"
+    },
+    {
+      "name": "BrickVoltageMin",
+      "category": "Charging",
+      "type": "real"
+    },
+    {
+      "name": "Cabin12vPortKeepOn",
+      "category": "Vehicle State",
+      "type": "CabinPortKeepOnState enum"
+    },
+    {
+      "name": "Cabin48vPortKeepOn",
+      "category": "Vehicle State",
+      "type": "CabinPortKeepOnState enum"
+    },
+    {
+      "name": "CabinOverheatProtectionMode",
+      "category": "Climate",
+      "type": "CabinOverheatProtectionModeState enum",
+      "rest": "climate_state.cabin_overheat_protection"
+    },
+    {
+      "name": "CabinOverheatProtectionTemperatureLimit",
+      "category": "Climate",
+      "type": "ClimateOverheatProtectionTempLimit enum",
+      "rest": "climate_state.cop_activation_temperature"
+    },
+    {
+      "name": "CarType",
+      "category": "Vehicle Configuration",
+      "type": "enum",
+      "rest": "vehicle_config.car_type"
+    },
+    {
+      "name": "CenterDisplay",
+      "category": "Vehicle State",
+      "type": "DisplayState enum",
+      "rest": "vehicle_state.center_display_state"
+    },
+    {
+      "name": "ChargeAmps",
+      "category": "Charging",
+      "type": "real",
+      "rest": "charge_state.charger_actual_current"
+    },
+    {
+      "name": "ChargeCurrentRequest",
+      "category": "Charging",
+      "type": "integer",
+      "rest": "charge_state.charge_current_request"
+    },
+    {
+      "name": "ChargeCurrentRequestMax",
+      "category": "Charging",
+      "type": "integer",
+      "rest": "charge_state.charge_current_request_max"
+    },
+    {
+      "name": "ChargeEnableRequest",
+      "category": "Charging",
+      "type": "boolean",
+      "rest": "charge_state.charge_enable_request"
+    },
+    {
+      "name": "ChargeLimitSoc",
+      "category": "Charging",
+      "type": "integer",
+      "rest": "charge_state.charge_limit_soc"
+    },
+    {
+      "name": "ChargePort",
+      "category": "Charging",
+      "type": "ChargePortValue enum",
+      "rest": "vehicle_config.charge_port_type"
+    },
+    {
+      "name": "ChargePortColdWeatherMode",
+      "category": "Charging",
+      "type": "boolean",
+      "rest": "charge_state.charge_port_cold_weather_mode"
+    },
+    {
+      "name": "ChargePortDoorOpen",
+      "category": "Charging",
+      "type": "boolean",
+      "rest": "charge_state.charge_port_door_open"
+    },
+    {
+      "name": "ChargePortLatch",
+      "category": "Charging",
+      "type": "ChargePortLatchValue enum",
+      "rest": "charge_state.charge_port_latch"
+    },
+    {
+      "name": "ChargeRateMilePerHour",
+      "category": "Charging",
+      "type": "real",
+      "rest": "charge_state.charge_rate"
+    },
+    {
+      "name": "ChargerPhases",
+      "category": "Charging",
+      "type": "integer",
+      "rest": "charge_state.charger_phases"
+    },
+    {
+      "name": "ChargerVoltage",
+      "category": "Charging",
+      "type": "real",
+      "rest": "charge_state.charger_voltage"
+    },
+    {
+      "name": "ChargeState",
+      "category": "Charging",
+      "type": "string"
+    },
+    {
+      "name": "ChargingCableType",
+      "category": "Charging",
+      "type": "CableType enum",
+      "rest": "charge_state.conn_charge_cable"
+    },
+    {
+      "name": "ClimateKeeperMode",
+      "category": "Climate",
+      "type": "ClimateKeeperModeState enum",
+      "rest": "climate_state.climate_keeper_mode"
+    },
+    {
+      "name": "ClimateSeatCoolingFrontLeft",
+      "category": "Climate",
+      "type": "integer",
+      "rest": "climate_state.seat_fan_front_left"
+    },
+    {
+      "name": "ClimateSeatCoolingFrontRight",
+      "category": "Climate",
+      "type": "integer",
+      "rest": "climate_state.seat_fan_front_right"
+    },
+    {
+      "name": "CruiseFollowDistance",
+      "category": "Safety",
+      "type": "FollowDistance enum"
+    },
+    {
+      "name": "CruiseSetSpeed",
+      "category": "Driving",
+      "type": "real"
+    },
+    {
+      "name": "CurrentLimitMph",
+      "category": "Vehicle State",
+      "type": "real",
+      "rest": "vehicle_state.speed_limit_mode.current_limit_mph"
+    },
+    {
+      "name": "DCChargingEnergyIn",
+      "category": "Charging",
+      "type": "real",
+      "rest": "charge_state.charge_energy_added"
+    },
+    {
+      "name": "DCChargingPower",
+      "category": "Charging",
+      "type": "real",
+      "rest": "charge_state.charger_power"
+    },
+    {
+      "name": "DCDCEnable",
+      "category": "Charging",
+      "type": "boolean"
+    },
+    {
+      "name": "DefrostForPreconditioning",
+      "category": "Climate",
+      "type": "boolean"
+    },
+    {
+      "name": "DefrostMode",
+      "category": "Climate",
+      "type": "DefrostModeState enum",
+      "rest": "climate_state.defrost_mode"
+    },
+    {
+      "name": "DestinationLocation",
+      "category": "Location",
+      "type": "Location",
+      "rest": "drive_state.active_route_latitude drive_state.active_route_longitude"
+    },
+    {
+      "name": "DestinationName",
+      "category": "Location",
+      "type": "string",
+      "rest": "drive_state.active_route_destination"
+    },
+    {
+      "name": "DetailedChargeState",
+      "category": "Charging",
+      "type": "DetailedChargeStateValue enum"
+    },
+    {
+      "name": "DiAxleSpeedF",
+      "category": "Powertrain",
+      "type": "real"
+    },
+    {
+      "name": "DiAxleSpeedR",
+      "category": "Powertrain",
+      "type": "real"
+    },
+    {
+      "name": "DiAxleSpeedREL",
+      "category": "Powertrain",
+      "type": "real"
+    },
+    {
+      "name": "DiAxleSpeedRER",
+      "category": "Powertrain",
+      "type": "real"
+    },
+    {
+      "name": "DiHeatsinkTF",
+      "category": "Powertrain",
+      "type": "real"
+    },
+    {
+      "name": "DiHeatsinkTR",
+      "category": "Powertrain",
+      "type": "real"
+    },
+    {
+      "name": "DiHeatsinkTREL",
+      "category": "Powertrain",
+      "type": "real"
+    },
+    {
+      "name": "DiHeatsinkTRER",
+      "category": "Powertrain",
+      "type": "real"
+    },
+    {
+      "name": "DiInverterTF",
+      "category": "Powertrain",
+      "type": "real"
+    },
+    {
+      "name": "DiInverterTR",
+      "category": "Powertrain",
+      "type": "real"
+    },
+    {
+      "name": "DiInverterTREL",
+      "category": "Powertrain",
+      "type": "real"
+    },
+    {
+      "name": "DiInverterTRER",
+      "category": "Powertrain",
+      "type": "real"
+    },
+    {
+      "name": "DiMotorCurrentF",
+      "category": "Powertrain",
+      "type": "real"
+    },
+    {
+      "name": "DiMotorCurrentR",
+      "category": "Powertrain",
+      "type": "real"
+    },
+    {
+      "name": "DiMotorCurrentREL",
+      "category": "Powertrain",
+      "type": "real"
+    },
+    {
+      "name": "DiMotorCurrentRER",
+      "category": "Powertrain",
+      "type": "real"
+    },
+    {
+      "name": "DiSlaveTorqueCmd",
+      "category": "Powertrain",
+      "type": "real"
+    },
+    {
+      "name": "DiStateF",
+      "category": "Powertrain",
+      "type": "DriveInverterState enum"
+    },
+    {
+      "name": "DiStateR",
+      "category": "Powertrain",
+      "type": "DriveInverterState enum"
+    },
+    {
+      "name": "DiStateREL",
+      "category": "Powertrain",
+      "type": "DriveInverterState enum"
+    },
+    {
+      "name": "DiStateRER",
+      "category": "Powertrain",
+      "type": "DriveInverterState enum"
+    },
+    {
+      "name": "DiStatorTempF",
+      "category": "Powertrain",
+      "type": "real"
+    },
+    {
+      "name": "DiStatorTempR",
+      "category": "Powertrain",
+      "type": "real"
+    },
+    {
+      "name": "DiStatorTempREL",
+      "category": "Powertrain",
+      "type": "real"
+    },
+    {
+      "name": "DiStatorTempRER",
+      "category": "Powertrain",
+      "type": "real"
+    },
+    {
+      "name": "DiTorqueActualF",
+      "category": "Powertrain",
+      "type": "real"
+    },
+    {
+      "name": "DiTorqueActualR",
+      "category": "Powertrain",
+      "type": "real"
+    },
+    {
+      "name": "DiTorqueActualREL",
+      "category": "Powertrain",
+      "type": "real"
+    },
+    {
+      "name": "DiTorqueActualRER",
+      "category": "Powertrain",
+      "type": "real"
+    },
+    {
+      "name": "DiTorquemotor",
+      "category": "Powertrain",
+      "type": "real"
+    },
+    {
+      "name": "DiVBatF",
+      "category": "Powertrain",
+      "type": "real"
+    },
+    {
+      "name": "DiVBatR",
+      "category": "Powertrain",
+      "type": "real"
+    },
+    {
+      "name": "DiVBatREL",
+      "category": "Powertrain",
+      "type": "real"
+    },
+    {
+      "name": "DiVBatRER",
+      "category": "Powertrain",
+      "type": "real"
+    },
+    {
+      "name": "DoorState",
+      "category": "Vehicle State",
+      "type": "Doors enum",
+      "rest": "vehicle_state.df vehicle_state.dr vehicle_state.pf vehicle_state.pr vehicle_state.ft vehicle_state.rt"
+    },
+    {
+      "name": "DriveRail",
+      "category": "Driving",
+      "type": "boolean"
+    },
+    {
+      "name": "DriverSeatBelt",
+      "category": "Safety",
+      "type": "boolean"
+    },
+    {
+      "name": "DriverSeatOccupied",
+      "category": "Vehicle State",
+      "type": "boolean"
+    },
+    {
+      "name": "EfficiencyPackage",
+      "category": "Vehicle Configuration",
+      "type": "string",
+      "rest": "vehicle_config.efficiency_package"
+    },
+    {
+      "name": "EmergencyLaneDepartureAvoidance",
+      "category": "Safety",
+      "type": "boolean"
+    },
+    {
+      "name": "EnergyRemaining",
+      "category": "Charging",
+      "type": "real"
+    },
+    {
+      "name": "EstBatteryRange",
+      "category": "Charging",
+      "type": "real",
+      "rest": "charge_state.est_battery_range"
+    },
+    {
+      "name": "EstimatedHoursToChargeTermination",
+      "category": "Charging",
+      "type": "real"
+    },
+    {
+      "name": "EuropeVehicle",
+      "category": "Vehicle Configuration",
+      "type": "boolean",
+      "rest": "vehicle_config.eu_vehicle"
+    },
+    {
+      "name": "ExpectedEnergyPercentAtTripArrival",
+      "category": "Charging",
+      "type": "integer",
+      "rest": "drive_state.active_route_energy_at_arrival"
+    },
+    {
+      "name": "ExteriorColor",
+      "category": "Vehicle Configuration",
+      "type": "string",
+      "rest": "vehicle_config.exterior_color"
+    },
+    {
+      "name": "FastChargerPresent",
+      "category": "Charging",
+      "type": "boolean",
+      "rest": "charge_state.fast_charger_present"
+    },
+    {
+      "name": "FastChargerType",
+      "category": "Charging",
+      "type": "FastCharger enum",
+      "rest": "charge_state.fast_charger_type"
+    },
+    {
+      "name": "FdWindow",
+      "category": "Vehicle State",
+      "type": "WindowState enum",
+      "rest": "vehicle_state.fd_window"
+    },
+    {
+      "name": "ForwardCollisionWarning",
+      "category": "Safety",
+      "type": "ForwardCollisionSensitivity enum"
+    },
+    {
+      "name": "FpWindow",
+      "category": "Vehicle State",
+      "type": "WindowState enum",
+      "rest": "vehicle_state.fp_window"
+    },
+    {
+      "name": "Gear",
+      "category": "Driving",
+      "type": "ShiftState enum",
+      "rest": "drive_state.shift_state"
+    },
+    {
+      "name": "GpsAccuracyMeters",
+      "category": "Location",
+      "type": "real"
+    },
+    {
+      "name": "GpsHeading",
+      "category": "Location",
+      "type": "real",
+      "rest": "drive_state.heading"
+    },
+    {
+      "name": "GpsState",
+      "category": "Location",
+      "type": "boolean"
+    },
+    {
+      "name": "GradeEstimatePercent",
+      "category": "Driving",
+      "type": "real"
+    },
+    {
+      "name": "GuestModeEnabled",
+      "category": "Vehicle State",
+      "type": "boolean"
+    },
+    {
+      "name": "GuestModeMobileAccessState",
+      "category": "Vehicle State",
+      "type": "GuestModeMobileAccess enum"
+    },
+    {
+      "name": "HomelinkDeviceCount",
+      "category": "Vehicle State",
+      "type": "integer",
+      "rest": "vehicle_state.homelink_nearby"
+    },
+    {
+      "name": "HomelinkNearby",
+      "category": "Vehicle State",
+      "type": "boolean",
+      "rest": "vehicle_state.homelink_device_count"
+    },
+    {
+      "name": "HvacACEnabled",
+      "category": "Climate",
+      "type": "boolean"
+    },
+    {
+      "name": "HvacAutoMode",
+      "category": "Climate",
+      "type": "HvacAutoModeState enum",
+      "rest": "climate_state.hvac_auto_request"
+    },
+    {
+      "name": "HvacFanSpeed",
+      "category": "Climate",
+      "type": "integer"
+    },
+    {
+      "name": "HvacFanStatus",
+      "category": "Climate",
+      "type": "integer",
+      "rest": "climate_state.fan_status"
+    },
+    {
+      "name": "HvacLeftTemperatureRequest",
+      "category": "Climate",
+      "type": "real",
+      "rest": "climate_state.driver_temp_setting climate_state.passenger_temp_setting"
+    },
+    {
+      "name": "HvacPower",
+      "category": "Climate",
+      "type": "HvacPowerState enum",
+      "rest": "climate_state.is_climate_on"
+    },
+    {
+      "name": "HvacRightTemperatureRequest",
+      "category": "Climate",
+      "type": "real",
+      "rest": "climate_state.driver_temp_setting climate_state.passenger_temp_setting"
+    },
+    {
+      "name": "HvacSteeringWheelHeatAuto",
+      "category": "Climate",
+      "type": "boolean",
+      "rest": "climate_state.auto_steering_wheel_heat"
+    },
+    {
+      "name": "HvacSteeringWheelHeatLevel",
+      "category": "Climate",
+      "type": "integer",
+      "rest": "climate_state.steering_wheel_heat_level"
+    },
+    {
+      "name": "Hvil",
+      "category": "Powertrain",
+      "type": "HvilStatus enum"
+    },
+    {
+      "name": "IdealBatteryRange",
+      "category": "Charging",
+      "type": "real"
+    },
+    {
+      "name": "InsideTemp",
+      "category": "Climate",
+      "type": "real",
+      "rest": "climate_state.inside_temp"
+    },
+    {
+      "name": "IsolationResistance",
+      "category": "Service",
+      "type": "real"
+    },
+    {
+      "name": "LaneDepartureAvoidance",
+      "category": "Safety",
+      "type": "LaneAssistLevel enum"
+    },
+    {
+      "name": "LateralAcceleration",
+      "category": "Driving",
+      "type": "real"
+    },
+    {
+      "name": "LifetimeDcChargeEnergyKwh",
+      "category": "Charging",
+      "type": "real"
+    },
+    {
+      "name": "LifetimeEnergyChargedKwh",
+      "category": "Charging",
+      "type": "real"
+    },
+    {
+      "name": "LifetimeEnergyGainedRegen",
+      "category": "Charging",
+      "type": "real"
+    },
+    {
+      "name": "LifetimeEnergyUsed",
+      "category": "Charging",
+      "type": "real"
+    },
+    {
+      "name": "LifetimeEnergyUsedDrive",
+      "category": "Driving",
+      "type": "real"
+    },
+    {
+      "name": "LightsHazardsActive",
+      "category": "Vehicle State",
+      "type": "boolean"
+    },
+    {
+      "name": "LightsHighBeams",
+      "category": "Vehicle State",
+      "type": "boolean"
+    },
+    {
+      "name": "LightsTurnSignal",
+      "category": "Vehicle State",
+      "type": "TurnSignalState enum"
+    },
+    {
+      "name": "LocatedAtFavorite",
+      "category": "Location",
+      "type": "boolean"
+    },
+    {
+      "name": "LocatedAtHome",
+      "category": "Location",
+      "type": "boolean"
+    },
+    {
+      "name": "LocatedAtWork",
+      "category": "Location",
+      "type": "boolean"
+    },
+    {
+      "name": "Location",
+      "category": "Location",
+      "type": "Location",
+      "rest": "drive_state.latitude drive_state.longitude"
+    },
+    {
+      "name": "Locked",
+      "category": "Safety",
+      "type": "boolean",
+      "rest": "vehicle_state.locked"
+    },
+    {
+      "name": "LongitudinalAcceleration",
+      "category": "Driving",
+      "type": "real"
+    },
+    {
+      "name": "MaxSpeedToReachDestinationMph",
+      "category": "Location",
+      "type": "real"
+    },
+    {
+      "name": "MediaAudioVolume",
+      "category": "Media",
+      "type": "real",
+      "rest": "media_info.audio_volume"
+    },
+    {
+      "name": "MediaAudioVolumeIncrement",
+      "category": "Media",
+      "type": "real",
+      "rest": "media_info.audio_volume_increment"
+    },
+    {
+      "name": "MediaAudioVolumeMax",
+      "category": "Media",
+      "type": "real",
+      "rest": "media_info.audio_volume_max"
+    },
+    {
+      "name": "MediaNowPlayingAlbum",
+      "category": "Media",
+      "type": "string",
+      "rest": "media_info.now_playing_album"
+    },
+    {
+      "name": "MediaNowPlayingArtist",
+      "category": "Media",
+      "type": "string",
+      "rest": "media_info.now_playing_artist"
+    },
+    {
+      "name": "MediaNowPlayingDuration",
+      "category": "Media",
+      "type": "integer",
+      "rest": "media_info.now_playing_duration"
+    },
+    {
+      "name": "MediaNowPlayingElapsed",
+      "category": "Media",
+      "type": "integer",
+      "rest": "media_info.now_playing_elapsed"
+    },
+    {
+      "name": "MediaNowPlayingStation",
+      "category": "Media",
+      "type": "string",
+      "rest": "media_info.now_playing_station"
+    },
+    {
+      "name": "MediaNowPlayingTitle",
+      "category": "Media",
+      "type": "string",
+      "rest": "media_info.now_playing_title"
+    },
+    {
+      "name": "MediaPlaybackSource",
+      "category": "Media",
+      "type": "string",
+      "rest": "media_info.now_playing_source"
+    },
+    {
+      "name": "MediaPlaybackStatus",
+      "category": "Media",
+      "type": "MediaStatus enum",
+      "rest": "media_info.media_playback_status"
+    },
+    {
+      "name": "MilesSinceReset",
+      "category": "Safety",
+      "type": "real"
+    },
+    {
+      "name": "MilesToArrival",
+      "category": "Location",
+      "type": "real",
+      "rest": "drive_state.active_route_miles_to_arrival"
+    },
+    {
+      "name": "MinutesToArrival",
+      "category": "Location",
+      "type": "real",
+      "rest": "drive_state.active_route_minutes_to_arrival"
+    },
+    {
+      "name": "ModuleTempMax",
+      "category": "Charging",
+      "type": "real"
+    },
+    {
+      "name": "ModuleTempMin",
+      "category": "Charging",
+      "type": "real"
+    },
+    {
+      "name": "NominalFullPackEnergyKwh",
+      "category": "Charging",
+      "type": "real"
+    },
+    {
+      "name": "NotEnoughPowerToHeat",
+      "category": "Charging",
+      "type": "boolean",
+      "rest": "charge_state.not_enough_power_to_heat"
+    },
+    {
+      "name": "NumBrickVoltageMax",
+      "category": "Charging",
+      "type": "integer"
+    },
+    {
+      "name": "NumBrickVoltageMin",
+      "category": "Charging",
+      "type": "integer"
+    },
+    {
+      "name": "NumModuleTempMax",
+      "category": "Charging",
+      "type": "integer"
+    },
+    {
+      "name": "NumModuleTempMin",
+      "category": "Charging",
+      "type": "integer"
+    },
+    {
+      "name": "Odometer",
+      "category": "Vehicle State",
+      "type": "real",
+      "rest": "vehicle_state.odometer"
+    },
+    {
+      "name": "OffroadLightbarPresent",
+      "category": "Vehicle Configuration",
+      "type": "boolean"
+    },
+    {
+      "name": "OriginLocation",
+      "category": "Location",
+      "type": "Location"
+    },
+    {
+      "name": "OutsideTemp",
+      "category": "Climate",
+      "type": "real",
+      "rest": "climate_state.outside_temp"
+    },
+    {
+      "name": "PackCurrent",
+      "category": "Charging",
+      "type": "real"
+    },
+    {
+      "name": "PackVoltage",
+      "category": "Charging",
+      "type": "real"
+    },
+    {
+      "name": "PairedPhoneKeyAndKeyFobQty",
+      "category": "Vehicle State",
+      "type": "integer"
+    },
+    {
+      "name": "PassengerSeatBelt",
+      "category": "Safety",
+      "type": "BuckleStatus enum"
+    },
+    {
+      "name": "PedalPosition",
+      "category": "Driving",
+      "type": "real"
+    },
+    {
+      "name": "PinToDriveEnabled",
+      "category": "Safety",
+      "type": "boolean"
+    },
+    {
+      "name": "PowershareHoursLeft",
+      "category": "Charging",
+      "type": "integer"
+    },
+    {
+      "name": "PowershareInstantaneousPowerKW",
+      "category": "Charging",
+      "type": "real"
+    },
+    {
+      "name": "PowershareStatus",
+      "category": "Charging",
+      "type": "PowershareState enum"
+    },
+    {
+      "name": "PowershareStopReason",
+      "category": "Charging",
+      "type": "PowershareStopReasonStatus enum"
+    },
+    {
+      "name": "PowershareType",
+      "category": "Charging",
+      "type": "PowershareTypeStatus enum"
+    },
+    {
+      "name": "PowerTransferStatus",
+      "category": "Charging",
+      "type": "PowerTransferStatusValue enum"
+    },
+    {
+      "name": "PreconditioningEnabled",
+      "category": "Charging",
+      "type": "boolean",
+      "rest": "charge_state.preconditioning_enabled"
+    },
+    {
+      "name": "RatedRange",
+      "category": "Charging",
+      "type": "real",
+      "rest": "charge_state.battery_range"
+    },
+    {
+      "name": "RdWindow",
+      "category": "Vehicle State",
+      "type": "WindowState enum",
+      "rest": "vehicle_state.rd_window"
+    },
+    {
+      "name": "RearDefrostEnabled",
+      "category": "Climate",
+      "type": "boolean",
+      "rest": "climate_state.is_rear_defroster_on"
+    },
+    {
+      "name": "RearDisplayHvacEnabled",
+      "category": "Climate",
+      "type": "boolean"
+    },
+    {
+      "name": "RearSeatHeaters",
+      "category": "Vehicle Configuration",
+      "type": "string",
+      "rest": "vehicle_config.rear_seat_heaters"
+    },
+    {
+      "name": "RemoteStartActive",
+      "category": "Vehicle State",
+      "type": "boolean",
+      "rest": "vehicle_state.remote_start"
+    },
+    {
+      "name": "RemoteStartEnabled",
+      "category": "Vehicle Configuration",
+      "type": "boolean",
+      "rest": "vehicle_state.remote_start_enabled"
+    },
+    {
+      "name": "RightHandDrive",
+      "category": "Vehicle Configuration",
+      "type": "boolean",
+      "rest": "vehicle_config.rhd"
+    },
+    {
+      "name": "RollingResistanceCoefficient",
+      "category": "Driving",
+      "type": "real"
+    },
+    {
+      "name": "RoofColor",
+      "category": "Vehicle Configuration",
+      "type": "string",
+      "rest": "vehicle_config.roof_color"
+    },
+    {
+      "name": "RouteLastUpdated",
+      "category": "Location",
+      "type": "time"
+    },
+    {
+      "name": "RouteLine",
+      "category": "Location",
+      "type": "string"
+    },
+    {
+      "name": "RouteTrafficMinutesDelay",
+      "category": "Driving",
+      "type": "real",
+      "rest": "drive_state.active_route_traffic_minutes_delay"
+    },
+    {
+      "name": "RpWindow",
+      "category": "Vehicle State",
+      "type": "WindowState enum",
+      "rest": "vehicle_state.rp_window"
+    },
+    {
+      "name": "ScheduledChargingMode",
+      "category": "Charging",
+      "type": "ScheduledChargingModeValue enum",
+      "rest": "charge_state.scheduled_charging_mode"
+    },
+    {
+      "name": "ScheduledChargingPending",
+      "category": "Charging",
+      "type": "boolean",
+      "rest": "charge_state.scheduled_charging_pending"
+    },
+    {
+      "name": "ScheduledChargingStartTime",
+      "category": "Charging",
+      "type": "timestamp",
+      "rest": "charge_state.scheduled_charging_start_time"
+    },
+    {
+      "name": "SeatHeaterLeft",
+      "category": "Climate",
+      "type": "integer",
+      "rest": "climate_state.seat_heater_left"
+    },
+    {
+      "name": "SeatHeaterRearCenter",
+      "category": "Climate",
+      "type": "integer",
+      "rest": "climate_state.seat_heater_rear_center"
+    },
+    {
+      "name": "SeatHeaterRearLeft",
+      "category": "Climate",
+      "type": "integer",
+      "rest": "climate_state.seat_heater_rear_left"
+    },
+    {
+      "name": "SeatHeaterRearRight",
+      "category": "Climate",
+      "type": "integer",
+      "rest": "climate_state.seat_heater_rear_right"
+    },
+    {
+      "name": "SeatHeaterRight",
+      "category": "Climate",
+      "type": "integer",
+      "rest": "climate_state.seat_heater_right"
+    },
+    {
+      "name": "SeatVentEnabled",
+      "category": "Climate",
+      "type": "boolean"
+    },
+    {
+      "name": "SelfDrivingMilesSinceReset",
+      "category": "Safety",
+      "type": "real"
+    },
+    {
+      "name": "SelfDrivingSoftwareVersion",
+      "category": "Vehicle State",
+      "type": "string"
+    },
+    {
+      "name": "SemiCruiseActive",
+      "category": "Driving",
+      "type": "boolean"
+    },
+    {
+      "name": "SemiCruiseSpeedLimitMph",
+      "category": "Driving",
+      "type": "real"
+    },
+    {
+      "name": "SemiTrailerLatched",
+      "category": "Vehicle State",
+      "type": "boolean"
+    },
+    {
+      "name": "SemitruckPassengerSeatFoldPosition",
+      "category": "Vehicle State",
+      "type": "enum"
+    },
+    {
+      "name": "SemitruckTpmsPressureRe1L0",
+      "category": "Service",
+      "type": "real"
+    },
+    {
+      "name": "SemitruckTpmsPressureRe1L1",
+      "category": "Service",
+      "type": "real"
+    },
+    {
+      "name": "SemitruckTpmsPressureRe1R0",
+      "category": "Service",
+      "type": "real"
+    },
+    {
+      "name": "SemitruckTpmsPressureRe1R1",
+      "category": "Service",
+      "type": "real"
+    },
+    {
+      "name": "SemitruckTpmsPressureRe2L0",
+      "category": "Service",
+      "type": "real"
+    },
+    {
+      "name": "SemitruckTpmsPressureRe2L1",
+      "category": "Service",
+      "type": "real"
+    },
+    {
+      "name": "SemitruckTpmsPressureRe2R0",
+      "category": "Service",
+      "type": "real"
+    },
+    {
+      "name": "SemitruckTpmsPressureRe2R1",
+      "category": "Service",
+      "type": "real"
+    },
+    {
+      "name": "SemitruckTractorParkBrakeStatus",
+      "category": "Vehicle State",
+      "type": "enum"
+    },
+    {
+      "name": "SemitruckTrailerParkBrakeStatus",
+      "category": "Vehicle State",
+      "type": "enum"
+    },
+    {
+      "name": "SemiVehicleMassKg",
+      "category": "Driving",
+      "type": "integer"
+    },
+    {
+      "name": "SentryMode",
+      "category": "Vehicle State",
+      "type": "SentryModeState enum",
+      "rest": "vehicle_state.sentry_mode"
+    },
+    {
+      "name": "ServiceMode",
+      "category": "Vehicle State",
+      "type": "boolean",
+      "rest": "vehicle_state.service_mode"
+    },
+    {
+      "name": "Setting24HourTime",
+      "category": "User Preference",
+      "type": "boolean",
+      "rest": "gui_settings.gui_24_hour_time"
+    },
+    {
+      "name": "SettingChargeUnit",
+      "category": "User Preference",
+      "type": "ChargeUnitPreference enum",
+      "rest": "gui_settings.gui_charge_rate_units"
+    },
+    {
+      "name": "SettingDistanceUnit",
+      "category": "User Preference",
+      "type": "DistanceUnit enum",
+      "rest": "gui_settings.gui_distance_units"
+    },
+    {
+      "name": "SettingTemperatureUnit",
+      "category": "User Preference",
+      "type": "TemperatureUnit enum",
+      "rest": "gui_settings.gui_temperature_units"
+    },
+    {
+      "name": "SettingTirePressureUnit",
+      "category": "User Preference",
+      "type": "PressureUnit enum",
+      "rest": "gui_settings.gui_tirepressure_units"
+    },
+    {
+      "name": "Soc",
+      "category": "Charging",
+      "type": "real",
+      "rest": "charge_state.usable_battery_level"
+    },
+    {
+      "name": "SoftwareUpdateAvailable",
+      "category": "Vehicle State",
+      "type": "boolean"
+    },
+    {
+      "name": "SoftwareUpdateDownloadPercentComplete",
+      "category": "Vehicle State",
+      "type": "integer",
+      "rest": "vehicle_state.software_update.download_perc"
+    },
+    {
+      "name": "SoftwareUpdateExpectedDurationMinutes",
+      "category": "Vehicle State",
+      "type": "integer",
+      "rest": "vehicle_state.software_update.expected_duration_sec"
+    },
+    {
+      "name": "SoftwareUpdateInProgress",
+      "category": "Vehicle State",
+      "type": "boolean"
+    },
+    {
+      "name": "SoftwareUpdateInstallationPercentComplete",
+      "category": "Vehicle State",
+      "type": "integer",
+      "rest": "vehicle_state.software_update.install_perc"
+    },
+    {
+      "name": "SoftwareUpdateScheduledStartTime",
+      "category": "Vehicle State",
+      "type": "timestamp",
+      "rest": "vehicle_state.software_update.scheduled_time_ms"
+    },
+    {
+      "name": "SoftwareUpdateVersion",
+      "category": "Vehicle State",
+      "type": "string",
+      "rest": "vehicle_state.software_update.version"
+    },
+    {
+      "name": "SpeedLimitMode",
+      "category": "Vehicle State",
+      "type": "boolean",
+      "rest": "vehicle_state.speed_limit_mode.active"
+    },
+    {
+      "name": "SpeedLimitWarning",
+      "category": "Safety",
+      "type": "SpeedAssistLevel enum"
+    },
+    {
+      "name": "SunroofInstalled",
+      "category": "Vehicle Configuration",
+      "type": "SunroofInstalledState enum",
+      "rest": "vehicle_config.sun_roof_installed"
+    },
+    {
+      "name": "SuperchargerSessionTripPlanner",
+      "category": "Charging",
+      "type": "boolean",
+      "rest": "charge_state.supercharger_session_trip_planner"
+    },
+    {
+      "name": "TimeToFullCharge",
+      "category": "Charging",
+      "type": "real",
+      "rest": "charge_state.minutes_to_full_charge charge_state.time_to_full_charge"
+    },
+    {
+      "name": "TonneauOpenPercent",
+      "category": "Vehicle State",
+      "type": "real"
+    },
+    {
+      "name": "TonneauPosition",
+      "category": "Vehicle State",
+      "type": "TonneauPositionState enum"
+    },
+    {
+      "name": "TonneauTentMode",
+      "category": "Vehicle State",
+      "type": "TonneauTentModeState enum"
+    },
+    {
+      "name": "TpmsHardWarnings",
+      "category": "Service",
+      "type": "TireLocation enum",
+      "rest": "vehicle_state.tpms_hard_warning_fl vehicle_state.tpms_hard_warning_fr vehicle_state.tpms_hard_warning_rl vehicle_state.tpms_hard_warning_rr"
+    },
+    {
+      "name": "TpmsLastSeenPressureTimeFl",
+      "category": "Service",
+      "type": "timestamp",
+      "rest": "vehicle_state.tpms_last_seen_pressure_time_fl"
+    },
+    {
+      "name": "TpmsLastSeenPressureTimeFr",
+      "category": "Service",
+      "type": "timestamp",
+      "rest": "vehicle_state.tpms_last_seen_pressure_time_fr"
+    },
+    {
+      "name": "TpmsLastSeenPressureTimeRl",
+      "category": "Service",
+      "type": "timestamp",
+      "rest": "vehicle_state.tpms_last_seen_pressure_time_rl"
+    },
+    {
+      "name": "TpmsLastSeenPressureTimeRr",
+      "category": "Service",
+      "type": "timestamp",
+      "rest": "vehicle_state.tpms_last_seen_pressure_time_rr"
+    },
+    {
+      "name": "TpmsPressureFl",
+      "category": "Service",
+      "type": "real",
+      "rest": "vehicle_state.tpms_pressure_fl"
+    },
+    {
+      "name": "TpmsPressureFr",
+      "category": "Service",
+      "type": "real",
+      "rest": "vehicle_state.tpms_pressure_fr"
+    },
+    {
+      "name": "TpmsPressureRl",
+      "category": "Service",
+      "type": "real",
+      "rest": "vehicle_state.tpms_pressure_rl"
+    },
+    {
+      "name": "TpmsPressureRr",
+      "category": "Service",
+      "type": "real",
+      "rest": "vehicle_state.tpms_pressure_fr"
+    },
+    {
+      "name": "TpmsSoftWarnings",
+      "category": "Service",
+      "type": "TireLocation enum",
+      "rest": "vehicle_state.tpms_soft_warning_fl vehicle_state.tpms_soft_warning_fr vehicle_state.tpms_soft_warning_rl vehicle_state.tpms_soft_warning_rr"
+    },
+    {
+      "name": "Trim",
+      "category": "Vehicle Configuration",
+      "type": "string",
+      "rest": "vehicle_config.trim_badging"
+    },
+    {
+      "name": "ValetModeEnabled",
+      "category": "Vehicle State",
+      "type": "boolean",
+      "rest": "vehicle_state.valet_mode"
+    },
+    {
+      "name": "VehicleName",
+      "category": "Vehicle Configuration",
+      "type": "string",
+      "rest": "vehicle_state.vehicle_name"
+    },
+    {
+      "name": "VehicleSpeed",
+      "category": "Driving",
+      "type": "real",
+      "rest": "drive_state.speed"
+    },
+    {
+      "name": "Version",
+      "category": "Vehicle Configuration",
+      "type": "string",
+      "rest": "vehicle_state.car_version"
+    },
+    {
+      "name": "WheelType",
+      "category": "Vehicle Configuration",
+      "type": "string",
+      "rest": "vehicle_config.wheel_type"
+    },
+    {
+      "name": "WiperHeatEnabled",
+      "category": "Climate",
+      "type": "boolean",
+      "rest": "climate_state.wiper_blade_heater"
+    }
+  ]
+}

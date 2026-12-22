@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tesla Service</title>
+  <link rel="stylesheet" href="app.css">
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <div><h1>Tesla Service</h1><p>Fleet API · Europa · <span id="serviceVersion">–</span></p></div>
+      <span class="pill" id="statusBadge">Laden…</span>
+    </header>
+    <div id="notice" role="status" aria-live="polite" hidden></div>
+    <section class="grid">
+      <article>
+        <h2>App-Registrierung</h2>
+        <p>Registriere deine eigene Tesla-Developer-App. Der öffentliche Schlüssel wird über den separaten HTTPS-Anschluss bereitgestellt.</p>
+        <dl><dt>App-Domain</dt><dd id="domain">–</dd><dt>OAuth-Callback</dt><dd id="callback">–</dd></dl>
+        <div class="actions">
+          <a class="button" href="api/public-key" download="com.tesla.3p.public-key.pem">Öffentlichen Schlüssel laden</a>
+          <button id="register" disabled>App registrieren</button>
+        </div>
+        <p class="quiet">Schlüsselpfad: <code>/.well-known/appspecific/com.tesla.3p.public-key.pem</code></p>
+      </article>
+      <article>
+        <h2>Anmeldung</h2>
+        <dl><dt>Token gültig bis</dt><dd id="expiry">–</dd><dt>Status</dt><dd id="authMessage">–</dd><dt>Angeforderte Berechtigungen</dt><dd id="scope">–</dd></dl>
+        <div class="actions">
+          <button id="login" class="primary" disabled>Tesla-Anmeldung starten</button>
+          <a id="loginLink" class="button primary" href="#" target="_blank" rel="noopener noreferrer" hidden>Bei Tesla anmelden ↗</a>
+          <button id="refresh" disabled>Token erneuern</button>
+        </div>
+        <p class="quiet">Die Anmeldung findet bei Tesla statt. Nach dem Callback wird der neue Token automatisch gespeichert.</p>
+      </article>
+    </section>
+    <article>
+      <div class="section-head"><div><h2>Fahrzeugdaten</h2><p>Fahrzeugstatus, Aufwecken und Datenabruf.</p></div><button id="vehicles" disabled>Fahrzeuge abrufen</button></div>
+      <div class="vehicle-row"><label for="vehicleSelect">Fahrzeug</label><select id="vehicleSelect" disabled><option value="">Zuerst Fahrzeuge abrufen</option></select></div>
+      <div class="actions">
+        <button id="vehicleStatus" disabled>Status prüfen</button>
+        <button id="wake" class="primary" disabled>Aufwecken</button>
+        <button id="local" disabled>Lokalen Cache öffnen</button>
+        <button id="fetch" class="primary" disabled>Tesla-Cache abrufen</button>
+        <button id="live" disabled>Live-Daten abrufen</button>
+      </div>
+      <div class="section-head"><span>Fahrzeugstatus: <strong id="vehicleState">–</strong></span><span class="quiet">Fleet-API-Anfragen seit Start: <strong id="requestCount">0</strong></span></div>
+      <p class="quiet">API-Abfragen können Kosten verursachen. Live-Daten werden nur bei einem online gemeldeten Fahrzeug abgefragt. Gecachte Werte können älter sein.</p>
+      <div id="snapshot" hidden>
+        <div class="section-head"><h3>Letzter Abruf</h3><span id="fetched" class="quiet"></span></div>
+        <div class="metrics" id="metrics"></div>
+        <details><summary>JSON-Daten anzeigen</summary><pre id="raw"></pre></details>
+      </div>
+    </article>
+    <article>
+      <div class="section-head"><div><h2>Automatische Aktualisierung</h2><p>Die ausgewählte Abfrage läuft auch ohne geöffnete Oberfläche weiter. Das Aufwecken ist separat als Abfragemodus aktivierbar.</p></div><span class="pill" id="pollBadge">Inaktiv</span></div>
+      <div class="poll-fields">
+        <label for="pollInterval">Intervall (Minuten)<input type="number" min="1" max="60" step="1" id="pollInterval" value="5"></label>
+        <label for="pollMode">Abfragemodus<select id="pollMode"><option value="live_when_online">Live wenn online, sonst Cache</option><option value="cache_only">Nur Tesla-Cache</option><option value="wake_and_live">Bei Bedarf aufwecken + Live-Daten</option></select></label>
+      </div>
+      <p class="quiet" id="wakeHint" hidden>Alle 30 bis 60 Minuten: Status prüfen, schlafendes oder offline gemeldetes Fahrzeug einmal aufwecken und Live-Daten abrufen. Zusätzlicher Energieverbrauch und API-Kosten sind möglich.</p>
+      <div class="actions">
+        <button id="pollStart" class="primary" disabled>Aktivieren / Speichern</button>
+        <button id="pollStop" disabled>Deaktivieren</button>
+      </div>
+      <dl><dt>Aktive Einstellung</dt><dd id="pollInfo">–</dd><dt>Letzter Abruf</dt><dd id="pollLast">–</dd><dt>Nächster Abruf</dt><dd id="pollNext">–</dd></dl>
+      <p class="quiet">Regelmäßige Abfragen können Kosten verursachen. Die Anzahl der Anfragen ist keine Abrechnung und eine Tesla-Kostenwarnung ist nicht zwingend ein Ausgabenlimit.</p>
+    </article>
+    <article>
+      <div class="section-head"><div><h2>Home Assistant / MQTT</h2><p>Entitäten automatisch über MQTT Discovery veröffentlichen.</p></div><span class="pill" id="mqttBadge">–</span></div>
+      <dl><dt>Entitäten veröffentlicht</dt><dd id="mqttCount">–</dd><dt>Fleet Telemetry</dt><dd id="telemetryLinkState">–</dd><dt>Empfangene Signale</dt><dd id="telemetryCount">–</dd><dt>Status</dt><dd id="mqttMessage">–</dd></dl>
+      <p class="quiet">Broker und Zugangsdaten befinden sich in der HA-App-Konfiguration. Erst Fahrzeuge abrufen, anschließend Live-Daten oder Tesla-Cache abrufen. Entitäten entstehen anhand tatsächlich empfangener Werte.</p>
+    </article>
+    <article>
+      <div class="section-head"><div><h2>Fahrzeugsteuerung</h2><p>Offizieller Tesla Vehicle Command Proxy. Virtuellen Schlüssel einmal am Fahrzeug koppeln.</p></div><span class="pill" id="signerBadge">–</span></div>
+      <div class="actions"><a id="pairKey" class="button" rel="noopener noreferrer" target="_blank" hidden>Virtuellen Schlüssel koppeln</a><button id="fleetStatus" disabled>Fleet-Status prüfen</button></div>
+      <div class="vehicle-row"><label for="commandSelect">Befehl</label><select id="commandSelect" disabled><option value="">Befehl auswählen</option></select></div>
+      <label for="commandParams">Parameter (JSON)</label><textarea id="commandParams" rows="4">{}</textarea>
+      <div class="actions"><button id="sendCommand" class="primary" disabled>Befehl senden</button></div>
+      <p class="quiet">Nur ausdrücklich bestätigte Befehle. Keine automatischen Wiederholungen. Die tatsächliche Unterstützung hängt von Fahrzeug und Firmware ab.</p>
+      <div class="vehicle-row"><label for="readSelect">Weitere API-Abfrage</label><select id="readSelect" disabled></select><button id="readEndpoint" disabled>Lesen</button></div>
+      <pre id="operationResult" hidden></pre>
+    </article>
+    <article>
+      <h2>Fleet Telemetry</h2>
+      <p>Der externe Empfänger muss mit Tesla-mTLS erreichbar sein. Bei CGNAT ist ein öffentlicher Empfänger erforderlich; die bestehende Cloudflare-HTTPS-Route bleibt unverändert.</p>
+      <div class="vehicle-row"><label for="telemetryFields">Signale und Mindestintervalle (Sekunden)</label></div>
+      <textarea id="telemetryFields" rows="10" spellcheck="false">{}</textarea>
+      <div class="actions"><button id="configureTelemetry" class="primary" disabled>Streaming konfigurieren</button><button id="removeTelemetry" disabled>Streaming entfernen</button></div>
+      <p class="quiet">Die Konfiguration wird mit dem virtuellen Schlüssel signiert. Signale kosten Gebühren. Empfänger-Hostname, Port, öffentliche CA und Remote-MQTT-Zugangsdaten werden im App-Reiter Konfiguration hinterlegt.</p>
+    </article>
+  </main>
+</body>
+</html>

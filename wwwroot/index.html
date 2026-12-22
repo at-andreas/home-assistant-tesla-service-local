@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tesla Service</title>
+  <link rel="stylesheet" href="app.css">
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <div><h1>Tesla Service</h1><p>Fleet API · Europa · v0.1.2</p></div>
+      <span class="pill" id="statusBadge">Laden…</span>
+    </header>
+    <div id="notice" role="status" aria-live="polite" hidden></div>
+    <section class="grid">
+      <article>
+        <h2>App-Registrierung</h2>
+        <p>Registriere deine eigene Tesla-Developer-App. Der öffentliche Schlüssel wird über den separaten HTTPS-Anschluss bereitgestellt.</p>
+        <dl><dt>App-Domain</dt><dd id="domain">–</dd><dt>OAuth-Callback</dt><dd id="callback">–</dd></dl>
+        <div class="actions">
+          <a class="button" href="api/public-key" download="com.tesla.3p.public-key.pem">Öffentlichen Schlüssel laden</a>
+          <button id="register" disabled>App registrieren</button>
+        </div>
+        <p class="quiet">Schlüsselpfad: <code>/.well-known/appspecific/com.tesla.3p.public-key.pem</code></p>
+      </article>
+      <article>
+        <h2>Anmeldung</h2>
+        <dl><dt>Token gültig bis</dt><dd id="expiry">–</dd><dt>Status</dt><dd id="authMessage">–</dd><dt>Berechtigungen</dt><dd id="scope">–</dd></dl>
+        <div class="actions">
+          <button id="login" class="primary" disabled>Tesla-Anmeldung starten</button>
+          <a id="loginLink" class="button primary" href="#" target="_blank" rel="noopener noreferrer" hidden>Bei Tesla anmelden ↗</a>
+          <button id="refresh" disabled>Token erneuern</button>
+        </div>
+        <p class="quiet">Die Anmeldung findet bei Tesla statt. Nach dem Callback wird der neue Token automatisch gespeichert.</p>
+      </article>
+    </section>
+    <article>
+      <div class="section-head"><div><h2>Fahrzeugdaten</h2><p>Nur manuelle Lesezugriffe. Kein Aufwecken und keine Steuerbefehle.</p></div><button id="vehicles" disabled>Fahrzeuge abrufen</button></div>
+      <div class="vehicle-row"><label for="vehicleSelect">Fahrzeug</label><select id="vehicleSelect" disabled><option value="">Zuerst Fahrzeuge abrufen</option></select></div>
+      <div class="actions">
+        <button id="local" disabled>Lokalen Cache öffnen</button>
+        <button id="fetch" class="primary" disabled>Tesla-Cache abrufen</button>
+        <button id="live" disabled>Live-Daten abrufen</button>
+      </div>
+      <p class="quiet">API-Abfragen können Kosten verursachen. Live-Daten werden nur bei einem online gemeldeten Fahrzeug abgefragt. Gecachte Werte können älter sein.</p>
+      <div id="snapshot" hidden>
+        <div class="section-head"><h3>Letzter Abruf</h3><span id="fetched" class="quiet"></span></div>
+        <div class="metrics" id="metrics"></div>
+        <details><summary>JSON-Daten anzeigen</summary><pre id="raw"></pre></details>
+      </div>
+    </article>
+  </main>
+</body>
+</html>
