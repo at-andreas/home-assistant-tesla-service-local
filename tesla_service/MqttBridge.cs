@@ -72,7 +72,6 @@ public sealed class MqttBridge(TeslaOptions options,TeslaClient tesla,VehicleOpe
         if(!options.MqttEnabled)return;
         using var local=_factory.CreateMqttClient();
         using var remote=_factory.CreateMqttClient();
-        _local=local;
         local.ApplicationMessageReceivedAsync+=args=>{
             var msg=args.ApplicationMessage;
             if(msg.Topic=="homeassistant/status") {
@@ -97,52 +96,7 @@ public sealed class MqttBridge(TeslaOptions options,TeslaClient tesla,VehicleOpe
         try {
             while(!stoppingToken.IsCancellationRequested) {
                 try {
-                    var vin=ChooseVin();
-                    if(_vin!=vin) {
-                        _vin=null;
-                        _last.Clear();_incoming.Clear();_lastSnapshot=DateTimeOffset.MinValue;
-                        _gps=null;_savedGps=null;_chargingGps=null;_telemetryConnection=null;_restored=false;_sent.Clear();
-                        Interlocked.Exchange(ref _lastTelemetryUnixMs,0);
-                        Interlocked.Exchange(ref _telemetryCount,0);
-                        _vin=vin;
-                    }
-                    if(!local.IsConnected) {
-                        var builder=new MqttClientOptionsBuilder().WithTcpServer(options.MqttHost,options.MqttPort)
-                            .WithClientId("tesla-service-ha").WithCleanSession()
-                            .WithWillTopic(Base+"/availability").WithWillPayload("offline").WithWillRetain(true)
-                            .WithWillQualityOfServiceLevel(MqttQualityOfServiceLevel.AtLeastOnce);
-                        if(!string.IsNullOrEmpty(options.MqttUsername))builder.WithCredentials(options.MqttUsername,options.MqttPassword);
-                        using var timeout=CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
-                        timeout.CancelAfter(TimeSpan.FromSeconds(15));
-                        await local.ConnectAsync(builder.Build(),timeout.Token);
-                        if(!local.IsConnected)throw new InvalidOperationException("MQTT rejected");
-                        var sub=_factory.CreateSubscribeOptionsBuilder().WithTopicFilter(x=>x.WithTopic("homeassistant/status"));
-                        if(options.MqttControls)sub.WithTopicFilter(x=>x.WithTopic(Base+"/+/set/#").WithAtLeastOnceQoS());
-                        if(options.UseLocalTelemetryMqtt) {
-                            sub.WithTopicFilter(x=>x.WithTopic(RawBase+"/+/v/+").WithAtLeastOnceQoS());
-                            sub.WithTopicFilter(x=>x.WithTopic(RawBase+"/+/connectivity").WithAtLeastOnceQoS());
-                        }
-                        var result=await local.SubscribeAsync(sub.Build(),timeout.Token);
-                        if(options.UseLocalTelemetryMqtt)_telemetrySubscribed=CheckSubscription(result);
-                        _sent.Clear();_connected=true;
-                        await Publish(Base+"/availability","online",timeout.Token);
-                    }
-                    if(vin==null) {
-                        _message=L10n.Get("mqtt_vehicle_required");
-                    } else {
-                        if(!_restored) {
-                            var saved=store.Get<List<VehicleReading>>("mqtt-cache:"+vin);
-                            if(saved!=null)foreach(var r in saved)_last[r.Suffix]=r;
-                            if(options.LocationEnabled) {
-                                _gps=store.Get<GpsReading>("mqtt-gps:"+vin);
-                                _chargingGps=store.Get<GpsReading>("mqtt-charging-gps:"+vin);
-                            }
-                            _restored=true;
-                        }
-                        if(_republish){_sent.Clear();_republish=false;}
-                        await Refresh(vin,stoppingToken);
-                        _message=L10n.Get("mqtt_active");
-                    }
+                    await RunOnceAsync(local,stoppingToken);
                 } catch(OperationCanceledException) when(stoppingToken.IsCancellationRequested){break;}
                   catch(Exception) {
                     _message=L10n.Get("mqtt_failed");
@@ -163,6 +117,57 @@ public sealed class MqttBridge(TeslaOptions options,TeslaClient tesla,VehicleOpe
             _connected=false;_remoteConnected=false;
         }
     }
+    // A single serialized pass keeps vehicle selection, restoration and publication together.
+    internal async Task RunOnceAsync(IMqttClient local,CancellationToken stoppingToken) {
+        _local=local;
+        var vin=ChooseVin();
+        if(_vin!=vin) {
+            _vin=null;
+            _last.Clear();_incoming.Clear();_lastSnapshot=DateTimeOffset.MinValue;
+            _gps=null;_savedGps=null;_chargingGps=null;_telemetryConnection=null;_restored=false;_sent.Clear();
+            Interlocked.Exchange(ref _lastTelemetryUnixMs,0);
+            Interlocked.Exchange(ref _telemetryCount,0);
+            _vin=vin;
+        }
+        if(!local.IsConnected) {
+            var builder=new MqttClientOptionsBuilder().WithTcpServer(options.MqttHost,options.MqttPort)
+                .WithClientId("tesla-service-ha").WithCleanSession()
+                .WithWillTopic(Base+"/availability").WithWillPayload("offline").WithWillRetain(true)
+                .WithWillQualityOfServiceLevel(MqttQualityOfServiceLevel.AtLeastOnce);
+            if(!string.IsNullOrEmpty(options.MqttUsername))builder.WithCredentials(options.MqttUsername,options.MqttPassword);
+            using var timeout=CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
+            timeout.CancelAfter(TimeSpan.FromSeconds(15));
+            await local.ConnectAsync(builder.Build(),timeout.Token);
+            if(!local.IsConnected)throw new InvalidOperationException("MQTT rejected");
+            var sub=_factory.CreateSubscribeOptionsBuilder().WithTopicFilter(x=>x.WithTopic("homeassistant/status"));
+            if(options.MqttControls)sub.WithTopicFilter(x=>x.WithTopic(Base+"/+/set/#").WithAtLeastOnceQoS());
+            if(options.UseLocalTelemetryMqtt) {
+                sub.WithTopicFilter(x=>x.WithTopic(RawBase+"/+/v/+").WithAtLeastOnceQoS());
+                sub.WithTopicFilter(x=>x.WithTopic(RawBase+"/+/connectivity").WithAtLeastOnceQoS());
+            }
+            var result=await local.SubscribeAsync(sub.Build(),timeout.Token);
+            if(options.UseLocalTelemetryMqtt)_telemetrySubscribed=CheckSubscription(result);
+            _sent.Clear();_connected=true;
+            await Publish(Base+"/availability","online",timeout.Token);
+        }
+        if(vin==null) {
+            _message=L10n.Get("mqtt_vehicle_required");
+        } else {
+            if(!_restored) {
+                var saved=store.Get<List<VehicleReading>>("mqtt-cache:"+vin);
+                if(saved!=null)foreach(var r in saved)_last[r.Suffix]=r;
+                if(options.LocationEnabled) {
+                    _gps=store.Get<GpsReading>("mqtt-gps:"+vin);
+                    _chargingGps=store.Get<GpsReading>("mqtt-charging-gps:"+vin);
+                }
+                _restored=true;
+            }
+            if(_republish){_sent.Clear();_republish=false;}
+            await Refresh(vin,stoppingToken);
+            _message=L10n.Get("mqtt_active");
+        }
+    }
+
     private volatile bool _republish;
     private async Task RemoteLoop(IMqttClient remote,CancellationToken stop) {
         if(!options.UseRemoteTelemetryMqtt)return;
@@ -197,7 +202,7 @@ public sealed class MqttBridge(TeslaOptions options,TeslaClient tesla,VehicleOpe
             or "steering_wheel_heat_level" or "steering_wheel_heater"
         || ClimateCommandConfirmation.SeatSensors.Values.Contains(suffix);
 
-    private void HandleTelemetry(MqttApplicationMessage msg) {
+    internal void HandleTelemetry(MqttApplicationMessage msg) {
         if(!msg.Retain)Interlocked.Increment(ref _telemetryPackets);
         var parts=msg.Topic.Split('/');
         if(msg.Retain||parts.Length<4||parts[0]!="tesla"||parts[1]!="telemetry"||parts[2]!=_vin||msg.Payload.Length>16384)return;
