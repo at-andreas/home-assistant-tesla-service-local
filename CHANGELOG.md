@@ -1,3 +1,7 @@
+## 0.3.10
+
+- Wake the MQTT publishing loop on climate and heater telemetry, including automatic changes.
+
 ## 0.3.9
 
 - Add an optional compact profile with HVAC, five seat heaters and steering wheel heat.

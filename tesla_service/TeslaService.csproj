@@ -1,11 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
-    <Version>0.3.9</Version>
+    <Version>0.3.10</Version>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="TeslaService.UnitTests" />
     <EmbeddedResource Include="TeslaUi.html" LogicalName="TeslaUi.html" />
     <EmbeddedResource Include="TeslaUi.js" LogicalName="TeslaUi.js" />
     <EmbeddedResource Include="TeslaUi.css" LogicalName="TeslaUi.css" />

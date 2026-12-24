@@ -19,7 +19,7 @@ public sealed class MqttBridge(TeslaOptions options,TeslaClient tesla,VehicleOpe
     private volatile string? _vin;
     private GpsReading? _gps;
     private VehicleConnectivity? _telemetryConnection;
-    private readonly SemaphoreSlim _commandSignal=new(0);
+    private readonly SemaphoreSlim _refreshSignal=new(0);
     private DateTimeOffset _fastUntil;
     private DateTimeOffset _lastSnapshot=DateTimeOffset.MinValue;
     private bool _restored;
@@ -83,7 +83,7 @@ public sealed class MqttBridge(TeslaOptions options,TeslaClient tesla,VehicleOpe
                 msg.Topic.StartsWith(Topic("set/"),StringComparison.Ordinal) &&
                 msg.Payload.Length<=128 && _commands.Count<16) {
                 _commands.Enqueue((_vin,msg.Topic[Topic("set/").Length..],Encoding.UTF8.GetString(msg.Payload.ToArray()),DateTimeOffset.UtcNow));
-                _commandSignal.Release();
+                _refreshSignal.Release();
             }
             return Task.CompletedTask;
         };
@@ -150,7 +150,7 @@ public sealed class MqttBridge(TeslaOptions options,TeslaClient tesla,VehicleOpe
                     logger.LogWarning("MQTT bridge operation failed; retrying.");
                     if(local.IsConnected) {try{await local.DisconnectAsync();}catch{}}
                 }
-                await _commandSignal.WaitAsync(TimeSpan.FromSeconds(DateTimeOffset.UtcNow<_fastUntil?1:5),stoppingToken);
+                await _refreshSignal.WaitAsync(TimeSpan.FromSeconds(DateTimeOffset.UtcNow<_fastUntil?1:5),stoppingToken);
             }
             await remoteTask;
         } catch(OperationCanceledException) when(stoppingToken.IsCancellationRequested){}
@@ -192,6 +192,11 @@ public sealed class MqttBridge(TeslaOptions options,TeslaClient tesla,VehicleOpe
         }
         if(remote.IsConnected)try{await remote.DisconnectAsync();}catch{}
     }
+    internal static bool IsClimateUpdate(string suffix) =>
+        suffix is "climate_running" or "driver_temperature" or "passenger_temperature"
+            or "steering_wheel_heat_level" or "steering_wheel_heater"
+        || ClimateCommandConfirmation.SeatSensors.Values.Contains(suffix);
+
     private void HandleTelemetry(MqttApplicationMessage msg) {
         if(!msg.Retain)Interlocked.Increment(ref _telemetryPackets);
         var parts=msg.Topic.Split('/');
@@ -216,6 +221,9 @@ public sealed class MqttBridge(TeslaOptions options,TeslaClient tesla,VehicleOpe
             foreach(var reading in VehicleFields.FromTelemetry(parts[4],value,at,options.LocationEnabled)) {
                 if(_incoming.Count>=512&&!_incoming.ContainsKey(reading.Suffix))continue;
                 _incoming[reading.Suffix]=reading;
+                // Automatic changes can arrive without a local command. Coalesce bursts.
+                if(IsClimateUpdate(reading.Suffix) && _refreshSignal.CurrentCount==0)
+                    _refreshSignal.Release();
                 accepted=true;
             }
             if(accepted)NoteTelemetrySignal(at);
@@ -443,6 +451,11 @@ public sealed class MqttBridge(TeslaOptions options,TeslaClient tesla,VehicleOpe
     private async Task HandleCommand(string vin,string key,string payload) {
         if(key==LegacyIds.Suffix("wake")&&payload=="PRESS"){await tesla.WakeVehicle(vin);return;}
         if(key==LegacyIds.Suffix("refresh")&&payload=="PRESS"){await tesla.FetchLiveVehicle(vin);return;}
+        var (command,parameters)=TranslateCommand(key,payload);
+        await operations.Command(vin,command,new(parameters,true));
+    }
+
+    internal static (string Command, JsonElement Parameters) TranslateCommand(string key,string payload) {
         string command;object parameters=new{};
         switch(key) {
             case "open_charge_port" when payload=="PRESS":command="charge_port_door_open";break;
@@ -468,7 +481,7 @@ public sealed class MqttBridge(TeslaOptions options,TeslaClient tesla,VehicleOpe
                 break;
             default:throw new ServiceError(L10n.Get("mqtt_command_invalid"));
         }
-        await operations.Command(vin,command,new(JsonSerializer.SerializeToElement(parameters),true));
+        return (command,JsonSerializer.SerializeToElement(parameters));
     }
     private async Task PublishOnce(string topic,string payload,CancellationToken stop) {
         if(_sent.TryGetValue(topic,out var previous)&&previous==payload)return;

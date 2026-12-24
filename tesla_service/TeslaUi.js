@@ -1,5 +1,5 @@
 "use strict";
-const UI_VERSION="0.3.9";
+const UI_VERSION="0.3.10";
 const t=(key,...args)=>(globalThis.TeslaResources?.[key]??key).replace(/\{(\d+)\}/g,(match,index)=>args[index]??match);
 const $=id=>document.getElementById(id);
 let authenticated=false;

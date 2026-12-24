@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="tesla_service/TeslaService.csproj" />
+  <Folder Name="/tests/">
+    <Project Path="tests/TeslaService.UnitTests/TeslaService.UnitTests.csproj" />
+  </Folder>
+</Solution>
