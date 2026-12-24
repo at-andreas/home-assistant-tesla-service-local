@@ -53,6 +53,10 @@ public sealed class TeslaClient {
         _requiresLogin = _store.Get<bool>("reauth:" + _credentialBinding);
         if (_tokens is not null) _message = L10n.Get("auth_saved");
         var savedPlan = _store.Get<PollPlan>("poll:" + _credentialBinding);
+        if(savedPlan is { Enabled:true, IntervalMinutes: >=1 and <30, Mode:"cache_only" or "live_when_online" }) {
+            savedPlan=savedPlan with { IntervalMinutes=30 };
+            _store.Put("poll:" + _credentialBinding,savedPlan);
+        }
         if (savedPlan is not null && savedPlan.Enabled && ValidVin(savedPlan.Vin) && ValidPollSettings(savedPlan)) {
             _pollPlan = savedPlan;
             _nextPollAt = DateTimeOffset.UtcNow.AddMinutes(savedPlan.IntervalMinutes);
@@ -339,9 +343,9 @@ public sealed class TeslaClient {
         }
         return state;
     }
-    private static bool ValidPollSettings(PollPlan plan) =>
-        ((plan.Mode is "cache_only" or "live_when_online") && plan.IntervalMinutes is >= 1 and <= 60) ||
-        (plan.Mode == "wake_and_live" && plan.IntervalMinutes is >= 30 and <= 60);
+    internal static bool ValidPollSettings(PollPlan plan) =>
+        (plan.Mode is "cache_only" or "live_when_online" or "wake_and_live") &&
+        plan.IntervalMinutes is >=30 and <=1440;
     private bool IsCurrentPoll(PollPlan plan) {
         lock (_pollLock) return ReferenceEquals(plan,_pollPlan);
     }

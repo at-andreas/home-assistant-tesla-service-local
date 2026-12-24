@@ -1,5 +1,5 @@
 "use strict";
-const UI_VERSION="0.3.11";
+const UI_VERSION="0.3.12";
 const t=(key,...args)=>(globalThis.TeslaResources?.[key]??key).replace(/\{(\d+)\}/g,(match,index)=>args[index]??match);
 const $=id=>document.getElementById(id);
 let authenticated=false;
@@ -12,7 +12,7 @@ let pollFormInitialized=false;
 let capsLoaded=false;
 let signerReady=false;
 let telemetryConfigured=false;
-let confirmActions=true,confirmSensitiveActions=true,telemetryProfiles={};
+let confirmActions=true,confirmSensitiveActions=true;
 const confirmAction=message=>!confirmActions||confirm(message);
 const confirmSensitive=message=>!confirmSensitiveActions||confirm(message);
 const API_HEADER={"X-Tesla-Service":"1"};
@@ -33,8 +33,6 @@ function date(value){if(!value)return "–";const d=new Date(value);return Numbe
 function modeLabel(mode){return ({cache_only:t("mode_cache"),live_when_online:t("mode_live"),wake_and_live:t("mode_wake")})[mode]||t("unknown");}
 function updatePollMode(){
   const wake=$("pollMode").value==="wake_and_live";
-  $("pollInterval").min=wake?30:1;
-  if(wake && Number($("pollInterval").value)<30)$("pollInterval").value="60";
   $("wakeHint").hidden=!wake;
 }
 $("pollMode").onchange=updatePollMode;
@@ -51,7 +49,7 @@ function syncVehicleButtons(){
   $("commandSelect").disabled=noVehicle||!capsLoaded;
   $("readSelect").disabled=noVehicle||!capsLoaded;
   $("sendCommand").disabled=noVehicle||!signerReady||!$("commandSelect").value;
-  $("configureTelemetry").disabled=noVehicle||!signerReady||!telemetryConfigured;
+  $("configureTelemetry").disabled=noVehicle||!signerReady||!telemetryConfigured||!$("telemetryModel").value;
   $("removeTelemetry").disabled=noVehicle;
   for(const id of ["local","fetch","live","vehicleStatus","wake","pollStart"])$(id).disabled=busy||!authenticated||!$("vehicleSelect").value;
 }
@@ -82,7 +80,7 @@ async function status(){
       : t("disabled");
     $("pollLast").textContent=date(s.lastPollAt);
     $("pollNext").textContent=date(s.nextPollAt);
-    if(!pollFormInitialized){$("pollInterval").value=pollPlan.intervalMinutes||5;$("pollMode").value=pollPlan.mode||"live_when_online";pollFormInitialized=true;updatePollMode();}
+    if(!pollFormInitialized){$("pollInterval").value=pollPlan.intervalMinutes||30;$("pollMode").value=pollPlan.mode||"live_when_online";pollFormInitialized=true;updatePollMode();}
     const m=await request("api/mqtt/status");
     $("mqttBadge").textContent=m.connected?t("connected"):m.enabled?t("not_connected"):t("disabled");
     $("mqttBadge").className="pill "+(m.connected?"ok":"warn");
@@ -107,8 +105,7 @@ async function status(){
         $("telemetryModel").add(new Option(model+(model==="Model Y"?"":" ("+t("pkg_untested")+")"),model));
       for(const cmd of c.commands)$("commandSelect").add(new Option(t("command_"+cmd),cmd));
       for(const read of c.reads)$("readSelect").add(new Option(t("read_"+read),read));
-      telemetryProfiles=c.telemetryProfiles||{everyday:c.telemetryFields};
-      await loadModel();
+      syncModel();
       if(c.virtualKeyUrl){$("pairKey").href=c.virtualKeyUrl;$("pairKey").hidden=false;}
       capsLoaded=true;
     }
@@ -155,6 +152,7 @@ $("vehicles").onclick=()=>work($("vehicles"),async()=>{
   else if(pollPlan.enabled && r.some(v=>v.vin===pollPlan.vin))select.value=pollPlan.vin;
   displayState(select.selectedOptions[0]?.dataset.state);lastShown="";
   select.disabled=false;
+  syncModel();
   $("snapshot").hidden=true;
   notice(t("vehicles_found",r.length));
 });
@@ -162,7 +160,7 @@ function displayState(state){
   $("vehicleState").textContent=({online:"Online",offline:"Offline",asleep:t("asleep"),unknown:t("unknown")})[state]||state||"–";
   $("vehicleState").style.color=state==="online"?"var(--green)":"var(--muted)";
 }
-$("vehicleSelect").onchange=()=>{$("snapshot").hidden=true;lastShown="";displayState($("vehicleSelect").selectedOptions[0]?.dataset.state);syncVehicleButtons();};
+$("vehicleSelect").onchange=()=>{syncModel();$("snapshot").hidden=true;lastShown="";displayState($("vehicleSelect").selectedOptions[0]?.dataset.state);syncVehicleButtons();};
 function format(v,suffix=""){return v===null||v===undefined?"–":typeof v==="number"?v.toLocaleString(t("locale"))+suffix:String(v)+suffix;}
 function render(r){
   if(!r.available){$("snapshot").hidden=true;notice(t("no_local_data"));return;}
@@ -224,8 +222,8 @@ $("wake").onclick=()=>{
 $("pollStart").onclick=()=>{
   const minutes=Number($("pollInterval").value);
   const mode=$("pollMode").value;
-  const min=mode==="wake_and_live"?30:1;
-  if(!Number.isInteger(minutes)||minutes<min||minutes>60){notice(t("interval_invalid",min),true);return;}
+  const min=30;
+  if(!Number.isInteger(minutes)||minutes<min||minutes>1440){notice(t("interval_invalid",min),true);return;}
   const extra=mode==="wake_and_live"?t("wake_extra"):"";
   if(!confirmAction(t("confirm_poll",minutes)+extra))return;
   work($("pollStart"),async()=>{
@@ -234,7 +232,7 @@ $("pollStart").onclick=()=>{
   });
 };
 $("pollStop").onclick=()=>work($("pollStop"),async()=>{
-  await request("api/poll","POST",{enabled:false,vin:"",intervalMinutes:5,mode:"live_when_online"});
+  await request("api/poll","POST",{enabled:false,vin:"",intervalMinutes:30,mode:"live_when_online"});
   notice(t("polls_disabled"));
 });
 const commandExamples={
@@ -291,7 +289,7 @@ function updateProfileCount(){
   try{const fields=JSON.parse($("telemetryFields").value);$("profileCount").textContent=t("profile_count",Object.keys(fields).length);}
   catch{$("profileCount").textContent="";}
 }
-let catalogue, savedProfiles={}, profileRequest=0;
+let catalogue;
 function streamNotice(message,error=false){
   const area=$("streamNotice");
   area.textContent=message;
@@ -307,62 +305,25 @@ function preview(fields){
   $("telemetryFields").value=JSON.stringify(fields,null,2);
   updateProfileCount();
 }
-function resetChecks(label){
-  for(const box of $("packageList").querySelectorAll("input"))box.checked=false;
-  $("packageSummary").textContent=label;
-  $("deleteProfile").hidden=true;
+const standardPackages=["climate","charge","drive"];
+const extendedPackages=[...standardPackages,"tyres","body","updates","schedule"];
+function syncModel(){
+  if(!catalogue)return;
+  const vin=$("vehicleSelect").value;
+  const detected=({Y:"Model Y","3":"Model 3",S:"Model S",X:"Model X",C:"Cybertruck",T:"Semi"})[vin[3]];
+  const model=$("telemetryModel");
+  model.disabled=true;
+  $("overrideModel").textContent=t("pkg_override");
+  model.value=detected||"";
+  loadModel();
 }
-function applyPackages(){
-  const fields={},labels=[];
-  for(const box of $("packageList").querySelectorAll("input:checked")){
-    Object.assign(fields,catalogue.packages[box.value]);
-    labels.push(t("pkg_"+box.value));
-  }
-  $("packageSummary").textContent=labels.join(", ")||t("pkg_none");
-  $("preset").value="";
-  $("deleteProfile").hidden=true;
-  preview(fields);
-}
-function togglePackages(checked){
-  for(const box of $("packageList").querySelectorAll("input"))box.checked=checked;
-  applyPackages();
-}
-function renderPresets(){
-  const menu=$("preset");
-  menu.replaceChildren(new Option(t("profile_custom"),""));
+function loadModel(){
   const model=$("telemetryModel").value;
-  menu.add(new Option("Tesla "+model+" - "+t("pkg_all"),"modelAll"));
-  if(model==="Model Y")menu.add(new Option("Tesla Model Y - Standard","modelStandard"));
-  for(const [key,label] of Object.entries({everyday:"everyday",baseClimate:"base_climate",extended:"extended",all:"all"}))
-    menu.add(new Option(t("profile_"+label),key));
-  for(const [name,fields] of Object.entries(savedProfiles)){
-    const opt=new Option(name,"user:"+name);
-    opt.disabled=!Object.keys(fields).length;
-    menu.add(opt);
-  }
-}
-function selectPreset(){
-  const key=$("preset").value;
-  if(!key)return;
-  if(key==="modelAll"||key==="modelStandard"){
-    for(const box of $("packageList").querySelectorAll("input"))
-      box.checked=key==="modelAll"||box.value!=="fsd";
-    applyPackages();
-    $("preset").value=key;
-    return;
-  }
-  const custom=key.startsWith("user:");
-  resetChecks(t("pkg_none"));
-  $("deleteProfile").hidden=!custom;
-  preview(custom?savedProfiles[key.slice(5)]:telemetryProfiles[key]);
-}
-async function loadModel(){
-  const model=$("telemetryModel").value,id=++profileRequest;
-  $("modelWarning").hidden=model==="Model Y";
+  $("modelWarning").hidden=!model||model==="Model Y";
   $("modelTested").hidden=model!=="Model Y";
   $("packageList").replaceChildren();
   $("telemetryProfile").open=false;
-  for(const key of catalogue.models[model]){
+  for(const key of catalogue.models[model]||[]){
     const count=Object.keys(catalogue.packages[key]).length;
     if(!count)continue;
     const label=document.createElement("label"),box=document.createElement("input");
@@ -370,41 +331,47 @@ async function loadModel(){
     label.append(box,t("pkg_"+key)+" ("+count+")");
     $("packageList").append(label);
   }
-  savedProfiles={};renderPresets();
-  $("preset").value="everyday";selectPreset();
-  try{
-    const profiles=await request("api/profiles/saved?model="+encodeURIComponent(model));
-    if(id!==profileRequest)return;
-    const selected=$("preset").value;
-    savedProfiles=profiles;renderPresets();$("preset").value=selected;
-  }catch(e){if(id===profileRequest)streamNotice(e.message,true);}
+  $("preset").disabled=!model;
+  $("preset").value="standard";
+  selectPreset();
+  syncVehicleButtons();
 }
-async function editProfile(remove){
-  const model=$("telemetryModel").value;
-  if(remove&&!$("preset").value.startsWith("user:"))return;
-  const name=remove?$("preset").value.slice(5):prompt(t("pkg_name"))?.trim();
-  if(!name||(remove&&!confirm(t("pkg_remove"))))return;
-  let fields=null;
-  try{if(!remove)fields=profileFields();}
-  catch{streamNotice(t("invalid_signal_intervals"),true);return;}
-  const id=++profileRequest;
-  try{
-    const profiles=await request("api/profiles/"+(remove?"delete":"save"),"POST",{model,name,fields});
-    if(id!==profileRequest)return;
-    savedProfiles=profiles;renderPresets();resetChecks(t("pkg_none"));
-    if(!remove){
-      $("preset").value="user:"+name;selectPreset();streamNotice(t("pkg_saved"));
-    }else streamNotice("");
-  }catch(e){streamNotice(e.message,true);}
+function applyPackages(){
+  const fields={},labels=[];
+  const boxes=[...$("packageList").querySelectorAll("input")];
+  const checked=boxes.filter(box=>box.checked);
+  for(const box of checked){
+    Object.assign(fields,catalogue.packages[box.value]);
+    labels.push(t("pkg_"+box.value));
+  }
+  const matches=keys=>checked.length===keys.length&&checked.every(box=>keys.includes(box.value));
+  $("preset").value=!boxes.length?"custom":checked.length===boxes.length?"all":
+    matches(standardPackages)?"standard":matches(extendedPackages)?"extended":"custom";
+  $("packageSummary").textContent=labels.join(", ")||t("pkg_none");
+  preview(fields);
 }
+function selectPreset(){
+  const preset=$("preset").value;
+  if(preset==="custom")return;
+  const keys=preset==="standard"?standardPackages:extendedPackages;
+  for(const box of $("packageList").querySelectorAll("input"))
+    box.checked=preset==="all"||keys.includes(box.value);
+  applyPackages();
+}
+$("overrideModel").onclick=()=>{
+  const model=$("telemetryModel");
+  if(!model.disabled){syncModel();return;}
+  model.disabled=false;
+  $("overrideModel").textContent=t("pkg_auto");
+  model.focus();
+};
 $("telemetryModel").onchange=loadModel;
 $("preset").onchange=selectPreset;
-$("checkAll").onclick=()=>togglePackages(true);
-$("clearAll").onclick=()=>togglePackages(false);
-$("saveProfile").onclick=()=>editProfile(false);
-$("deleteProfile").onclick=()=>editProfile(true);
 $("telemetryFields").oninput=()=>{
-  resetChecks(t("pkg_none"));$("preset").value="";updateProfileCount();
+  for(const box of $("packageList").querySelectorAll("input"))box.checked=false;
+  $("packageSummary").textContent=t("profile_custom");
+  $("preset").value="custom";
+  updateProfileCount();
 };
 $("configureTelemetry").onclick=()=>{
   let fields;

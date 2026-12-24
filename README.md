@@ -1,4 +1,4 @@
-# Tesla Service 0.3.11
+# Tesla Service 0.3.12
 
 Tested with a **Tesla Model Y Long Range Premium (03/2026)**. The vehicle accepted the
 218-signal profile and the separate rear-drive profile. The 219-signal profile still needs
@@ -6,16 +6,18 @@ vehicle verification. Acceptance does not guarantee a reading for every signal.
 
 ## Model Y telemetry and diagnostics
 
-Choose a vehicle model and combine signal packages using the checkboxes. Model Y has 20
-packages, including Geo, navigation, climate, seats, media and diagnostics. With location enabled,
-**Tesla Model Y - Standard** selects the 218 previously accepted fields. **Tesla Model Y - All signals**
-adds the FSD distance field. The global experimental catalogue also includes fields for other vehicles.
+The selected vehicle determines the model locally. Use Change model to override the
+package list. The vehicle receiving the configuration is still the one selected above.
+Changing vehicles restores automatic detection. If detection fails, choose the model manually.
 Model 3, S, X, Cybertruck and Semi are untested. Report failures through the issue link in the UI
 without including a VIN, tokens or location data.
 
-Model definitions and intervals are seeded into the protected SQLite store on first use.
-Save a named profile to reuse edited intervals for that model. To replace a saved profile,
-save under a new name or delete the old profile first. Saving does not contact the car.
+Inside Signal packages, Standard checks climate, charging and driving (including odometer).
+Extended adds tyres, doors/windows/lights, software updates and charging schedule/ports.
+All checks every available package (219 signals for Model Y with location enabled).
+Other combinations show Custom. The checkboxes generate the editable JSON preview.
+Model definitions and intervals remain in protected SQLite storage. Previously saved
+profiles remain stored and are separate from the four selection shortcuts.
 Disabling location removes geographic fields from the available selection while preserving saved data.
 
 Each selection replaces
@@ -131,7 +133,7 @@ Optional persistent polling modes:
 
 - `cache_only`: cached Tesla data, no deliberate wake-up.
 - `live_when_online`: live if online, otherwise cached data, no deliberate wake-up.
-- `wake_and_live`: checks status, wakes sleeping/offline vehicles at most once per cycle, and tries live data when online. This mode requires a 30–60 minute interval; the other modes accept 1–60 minutes. Automatic wake calls are at least 30 minutes apart within a service run. An unreachable vehicle uses cache where available.
+- `wake_and_live`: checks status, wakes sleeping/offline vehicles at most once per cycle, and tries live data when online. All modes accept 30 to 1440 minutes. Previously enabled shorter intervals migrate to 30 minutes. Automatic wake calls are at least 30 minutes apart within a service run. An unreachable vehicle uses cache where available.
 
 Polling is disabled by default. It runs without the UI and survives an app restart once enabled. Disabling it stops new scheduled requests; an in-progress request may finish. Rate/permission/billing errors trigger a delay. The request count is diagnostic, not a billing calculation; a Tesla cost alert is not necessarily a spending limit. Prefer Fleet Telemetry to frequent polling when streaming is available.
 

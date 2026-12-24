@@ -1,5 +1,5 @@
 name: Tesla Service
-version: "0.3.11"
+version: "0.3.12"
 slug: tesla_service
 description: Tesla Fleet API, signed commands, MQTT Discovery and Fleet Telemetry bridge
 arch:

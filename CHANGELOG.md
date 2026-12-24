@@ -1,3 +1,9 @@
+## 0.3.12
+
+- Detect the selected vehicle model and allow explicit overrides.
+- Generate telemetry JSON from checkboxes with Standard, Extended, All and Custom shortcuts.
+- Allow API polling every 30 minutes to 24 hours.
+
 ## 0.3.11
 
 - Add model-specific package selection, saved SQLite profiles and the mandatory FSD distance threshold.

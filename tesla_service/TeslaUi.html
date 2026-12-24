@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Tesla Service 0.3.11</title>
-  <meta name="tesla-ui-version" content="0.3.11">
-  <link rel="stylesheet" href="tesla-ui-0.3.11.css">
-  <script defer src="tesla-resources-0.3.11.js"></script>
-  <script defer src="tesla-ui-0.3.11.js"></script>
+  <title>Tesla Service 0.3.12</title>
+  <meta name="tesla-ui-version" content="0.3.12">
+  <link rel="stylesheet" href="tesla-ui-0.3.12.css">
+  <script defer src="tesla-resources-0.3.12.js"></script>
+  <script defer src="tesla-ui-0.3.12.js"></script>
 </head>
 <body>
   <main>
@@ -76,7 +76,7 @@
     <article>
       <div class="section-head"><div><h2>[[loc:automatic_refresh]]</h2><p>[[loc:automatic_refresh_help]]</p></div><span class="pill" id="pollBadge">[[loc:inactive]]</span></div>
       <div class="poll-fields">
-        <label for="pollInterval">[[loc:interval_minutes]]<input type="number" min="1" max="60" step="1" id="pollInterval" value="5"></label>
+        <label for="pollInterval">[[loc:interval_minutes]]<input type="number" min="30" max="1440" step="1" id="pollInterval" value="30"></label>
         <label for="pollMode">[[loc:polling_mode]]<select id="pollMode"><option value="live_when_online">[[loc:live_or_cache]]</option><option value="cache_only">[[loc:cache_only]]</option><option value="wake_and_live">[[loc:wake_and_live]]</option></select></label>
       </div>
       <p class="quiet" id="wakeHint" hidden>[[loc:wake_interval_help]]</p>
@@ -109,19 +109,24 @@
     <article>
       <h2>Fleet Telemetry</h2>
       <p>[[loc:telemetry_help]]</p>
-      <div class="vehicle-row"><label for="telemetryModel">[[loc:pkg_model]]</label><select id="telemetryModel"></select></div>
+      <div class="vehicle-row"><label for="telemetryModel">[[loc:pkg_model]]</label><select id="telemetryModel" disabled><option value="" disabled>[[loc:pkg_detect]]</option></select>
+        <button id="overrideModel">[[loc:pkg_override]]</button></div>
       <p class="quiet" id="modelTested" hidden>[[loc:pkg_tested]]</p>
       <p id="modelWarning" hidden>[[loc:pkg_report]]
         <a href="https://github.com/at-andreas/home-assistant-tesla-service-local/issues/new" target="_blank" rel="noopener noreferrer">[[loc:pkg_issue]] ↗</a>
       </p>
       <details id="telemetryProfile">
         <summary>[[loc:pkg_packages]] · <span id="packageSummary">[[loc:pkg_none]]</span></summary>
-        <div class="actions"><button id="checkAll">[[loc:pkg_all]]</button><button id="clearAll">[[loc:pkg_clear]]</button></div>
+        <div class="vehicle-row"><label for="preset">[[loc:telemetry_profile]]</label>
+          <select id="preset" disabled>
+            <option value="standard">Standard</option>
+            <option value="extended">[[loc:pkg_extended]]</option>
+            <option value="all">[[loc:pkg_everything]]</option>
+            <option value="custom">[[loc:profile_custom]]</option>
+          </select>
+        </div>
         <div id="packageList"></div>
       </details>
-      <div class="vehicle-row"><label for="preset">[[loc:telemetry_profile]]</label><select id="preset"></select>
-        <button id="saveProfile">[[loc:pkg_save]]</button><button id="deleteProfile" hidden>[[loc:pkg_delete]]</button>
-      </div>
       <p class="quiet">[[loc:pkg_help]] <strong id="profileCount" aria-live="polite"></strong></p>
       <div class="vehicle-row"><label for="telemetryFields">[[loc:telemetry_signal_intervals]]</label></div>
       <textarea id="telemetryFields" rows="10" spellcheck="false">{}</textarea>

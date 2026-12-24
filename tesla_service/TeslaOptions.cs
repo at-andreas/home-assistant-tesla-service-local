@@ -50,6 +50,6 @@ public sealed record TokenSet(string AccessToken, string RefreshToken, DateTimeO
 public sealed record VehicleInfo(string Vin, string Name, string State);
 public sealed record VehicleSnapshot(DateTimeOffset FetchedAt, System.Text.Json.JsonElement Data, string Source = "cached", string[]? RequestedBlocks = null);
 
-public sealed record PollPlan(bool Enabled = false, string Vin = "", int IntervalMinutes = 5, string Mode = "live_when_online");
+public sealed record PollPlan(bool Enabled = false, string Vin = "", int IntervalMinutes = 30, string Mode = "live_when_online");
 
 public sealed record VehicleConnectivity(string State,DateTimeOffset ObservedAt);

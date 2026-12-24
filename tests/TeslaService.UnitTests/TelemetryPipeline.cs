@@ -273,6 +273,25 @@ public sealed class TelemetryPipeline : IDisposable {
         Assert.DoesNotContain(topic,sent.Keys);
     }
 
+    [Theory]
+    [InlineData("cache_only")]
+    [InlineData("live_when_online")]
+    [InlineData("wake_and_live")]
+    public void PollingBounds(string mode) {
+        Assert.False(TeslaClient.ValidPollSettings(new(true,Vin,29,mode)));
+        Assert.True(TeslaClient.ValidPollSettings(new(true,Vin,30,mode)));
+        Assert.True(TeslaClient.ValidPollSettings(new(true,Vin,1440,mode)));
+        Assert.False(TeslaClient.ValidPollSettings(new(true,Vin,1441,mode)));
+    }
+
+    [Fact]
+    public void ActiveShortPollIsMigrated() {
+        var key="poll:"+binding;
+        store.Put(key,new PollPlan(true,Vin,5,"live_when_online"));
+        _=new TeslaClient(options,store);
+        Assert.Equal(new PollPlan(true,Vin,30,"live_when_online"),store.Get<PollPlan>(key));
+    }
+
     public void Dispose() {
         bridge.Dispose();
         using var db = new SqliteConnection(new SqliteConnectionStringBuilder {
