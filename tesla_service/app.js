@@ -204,7 +204,7 @@ $("pollStop").onclick=()=>work($("pollStop"),async()=>{
 });
 const commandExamples={
   actuate_trunk:{which_trunk:"rear"},set_charge_limit:{percent:80},set_charging_amps:{charging_amps:16},
-  set_temps:{driver_temp:22,passenger_temp:22},remote_seat_heater_request:{heater:0,level:2},
+  set_temps:{driver_temp:22,passenger_temp:22},remote_seat_heater_request:{seat_position:0,level:2},
   set_sentry_mode:{on:true},set_vehicle_name:{vehicle_name:"Model Y"},adjust_volume:{volume:3},
   schedule_software_update:{offset_sec:0},set_scheduled_charging:{enable:true,time:420}
 };

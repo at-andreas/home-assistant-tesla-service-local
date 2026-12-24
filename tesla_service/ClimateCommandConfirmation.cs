@@ -8,6 +8,11 @@ using System.Text.Json;
 /// <see href="https://developer.tesla.com/docs/fleet-api/endpoints/vehicle-endpoints#vehicle-data">Live vehicle data</see>
 /// </summary>
 internal sealed class ClimateCommandConfirmation {
+    // Seat positions in tesla/vehicle-command v0.4.1, pkg/proxy/command.go.
+    internal static readonly IReadOnlyDictionary<int,string> SeatSensors = new Dictionary<int,string> {
+        [0]="seat_heater_left", [1]="seat_heater_right", [2]="seat_heater_rear_left",
+        [4]="seat_heater_rear_center", [5]="seat_heater_rear_right"
+    };
     internal static readonly TimeSpan GracePeriod = TimeSpan.FromSeconds(12);
     private static readonly TimeSpan Lifetime = TimeSpan.FromSeconds(90);
     private sealed record Pending(string Expected, DateTimeOffset SentAt, DateTimeOffset AcknowledgedAt);
@@ -66,10 +71,13 @@ internal sealed class ClimateCommandConfirmation {
         if (command == "auto_conditioning_start") yield return ("climate_running", "ON");
         else if (command == "auto_conditioning_stop") yield return ("climate_running", "OFF");
         else if (command == "remote_seat_heater_request" &&
-                 parameters.TryGetProperty("heater", out var heater) && heater.ValueKind == JsonValueKind.Number && heater.TryGetInt32(out int seat) &&
+                 parameters.TryGetProperty("seat_position", out var heater) && heater.ValueKind == JsonValueKind.Number && heater.TryGetInt32(out int seat) &&
                  parameters.TryGetProperty("level", out var level) && level.ValueKind == JsonValueKind.Number && level.TryGetInt32(out int seatLevel) &&
-                 seatLevel is >= 0 and <= 3 && (seat is 0 or 1))
-            yield return (seat == 0 ? "seat_heater_left" : "seat_heater_right", seatLevel.ToString(CultureInfo.InvariantCulture));
+                 seatLevel is >= 0 and <= 3 && SeatSensors.TryGetValue(seat, out var sensor))
+            yield return (sensor, seatLevel.ToString(CultureInfo.InvariantCulture));
+        else if (command == "remote_steering_wheel_heater_request" &&
+                 parameters.TryGetProperty("on", out var enabled) && enabled.ValueKind is JsonValueKind.True or JsonValueKind.False)
+            yield return ("steering_wheel_heater", enabled.GetBoolean() ? "ON" : "OFF");
         else if (command == "remote_steering_wheel_heat_level_request" &&
                  parameters.TryGetProperty("level", out var wheel) && wheel.ValueKind == JsonValueKind.Number && wheel.TryGetInt32(out int wheelLevel) &&
                  wheelLevel is >= 0 and <= 2)

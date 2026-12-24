@@ -1,5 +1,5 @@
 "use strict";
-const UI_VERSION="0.3.8";
+const UI_VERSION="0.3.9";
 const t=(key,...args)=>(globalThis.TeslaResources?.[key]??key).replace(/\{(\d+)\}/g,(match,index)=>args[index]??match);
 const $=id=>document.getElementById(id);
 let authenticated=false;
@@ -91,6 +91,7 @@ async function status(){
     $("telemetrySource").textContent=({local:t("telemetry_local"),remote:t("telemetry_remote"),disabled:t("disabled")})[m.telemetrySource]||t("unknown");
     $("telemetryVehicleState").textContent=({online:t("connected"),offline:t("not_connected")})[m.telemetryVehicleState]||t("unknown");
     $("telemetryLastSignal").textContent=date(m.telemetryLastSignalAt);
+    $("telemetryPackets").textContent=m.telemetryPackets;
     $("telemetryCount").textContent=m.telemetrySignals;
     $("mqttMessage").textContent=m.message;
     const c=await request("api/capabilities");
@@ -236,10 +237,21 @@ $("pollStop").onclick=()=>work($("pollStop"),async()=>{
 });
 const commandExamples={
   actuate_trunk:{which_trunk:"rear"},set_charge_limit:{percent:80},set_charging_amps:{charging_amps:16},
-  set_temps:{driver_temp:22,passenger_temp:22},remote_seat_heater_request:{heater:0,level:2},
+  set_temps:{driver_temp:22,passenger_temp:22},remote_seat_heater_request:{seat_position:0,level:2},
   set_sentry_mode:{on:true},set_vehicle_name:{vehicle_name:"Model Y"},adjust_volume:{volume:3},
   schedule_software_update:{offset_sec:0},set_scheduled_charging:{enable:true,time:420}
 };
+function telemetryResult(data,submitted){
+  const result=data?.response??data;
+  const skipped=Object.entries(result?.skipped_vehicles??{})
+    .filter(([,v])=>Array.isArray(v)?v.length>0:Boolean(v)).map(([key])=>key);
+  if(skipped.length || result?.updated_vehicles===0){
+    notice(t("streaming_skipped")+(skipped.length?" ("+skipped.join(", ")+")":""),true);
+  }else if(submitted)notice(t("streaming_sent"));
+  else if(result?.synced===true)notice(t("streaming_synced"));
+  else if(result?.limit_reached===true)notice(t("streaming_limit"),true);
+  else notice(t("streaming_unconfirmed"),true);
+}
 function showOperation(data){$("operationResult").textContent=JSON.stringify(data,null,2);$("operationResult").hidden=false;}
 function baseVehicle(){return "api/vehicles/"+getVin();}
 $("commandSelect").onchange=()=>{
@@ -259,7 +271,9 @@ $("readEndpoint").onclick=()=>work($("readEndpoint"),async()=>{
   if(read==="service_history_visit")query.set("itemId",$("readItemId").value.trim());
   if(["service_history","share_invites"].includes(read))query.set("page",$("readPage").value);
   const suffix=query.size?"?"+query.toString():"";
-  showOperation(await request(baseVehicle()+"/detail/"+encodeURIComponent(read)+suffix));
+  const result=await request(baseVehicle()+"/detail/"+encodeURIComponent(read)+suffix);
+  showOperation(result);
+  if(read==="fleet_telemetry_config")telemetryResult(result,false);
 });
 $("sendCommand").onclick=()=>{
   const cmd=$("commandSelect").value;
@@ -285,7 +299,9 @@ $("configureTelemetry").onclick=()=>{
   try{fields=JSON.parse($("telemetryFields").value);if(!fields||Array.isArray(fields)||typeof fields!=="object")throw new Error();}
   catch{notice(t("invalid_signal_intervals"),true);return;}
   if(!confirmAction(t("confirm_streaming")))return;
-  work($("configureTelemetry"),async()=>{showOperation(await request(baseVehicle()+"/telemetry/configure","POST",{fields,confirmed:true}));notice(t("streaming_sent"));});
+  work($("configureTelemetry"),async()=>{const result=await request(baseVehicle()+"/telemetry/configure","POST",{fields,confirmed:true});
+    showOperation(result);
+    telemetryResult(result,true);});
 };
 $("removeTelemetry").onclick=()=>{
   if(confirmAction(t("confirm_remove_streaming")))

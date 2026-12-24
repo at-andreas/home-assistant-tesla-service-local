@@ -66,6 +66,34 @@ public sealed class CommandProxy(TeslaClient tesla,TeslaOptions options,ILogger<
           catch (Exception) {logger.LogError("Tesla command proxy initialization failed.");}
         finally {Directory.Delete(folder,true);}
     }
+    // Tesla proxy v0.4.1 can return vehicle rejections in response.reason even on HTTP 500.
+    // Never echo arbitrary payloads, identifiers, URLs or credentials to HA/MQTT.
+    internal static string FailureKey(int status, string body) {
+        bool vehicle=false;
+        try {
+            using var doc=JsonDocument.Parse(body);
+            var root=doc.RootElement;
+            static string Field(JsonElement obj,string key) =>
+                obj.ValueKind==JsonValueKind.Object && obj.TryGetProperty(key,out var v) &&
+                v.ValueKind==JsonValueKind.String ? v.GetString() ?? "" : "";
+            string reason=root.ValueKind==JsonValueKind.Object && root.TryGetProperty("response",out var r)
+                ? Field(r,"reason") : "";
+            vehicle=!string.IsNullOrWhiteSpace(reason);
+            body=vehicle ? reason : Field(root,"error")+" "+Field(root,"error_description");
+        } catch(JsonException) { /* Plain text is classified locally only. */ }
+        var text=body.ToLowerInvariant().Replace('_',' ').Replace('-',' ');
+        bool Has(params string[] values)=>values.Any(v=>text.Contains(v,StringComparison.Ordinal));
+        if(Has("not in whitelist","unknown key","key not authorized","invalid signature","invalidsignature","unknown issuer","not paired"))return "key";
+        if(Has("low battery","battery too low","low soc","insufficient charge","low power mode"))return "battery";
+        if(Has("asleep","vehicle offline","vehicle unavailable","vehicle is offline","vehicle not online") || status==408)return "offline";
+        if(Has("deadline exceeded","timeout","timed out"))return "timeout";
+        if(Has("insufficient scope","unauthorized","access token","forbidden") || status is 401 or 403)return "access";
+        if(Has("rate limit","too many requests") || status==429)return "limit";
+        if(Has("not supported","unsupported","not implemented"))return "unsupported";
+        if(Has("invalid parameter","invalid field","invalid argument"))return "parameters";
+        if(Has("handshake","start session","session info"))return "session";
+        return vehicle ? "vehicle" : "unknown";
+    }
     public async Task<JsonElement> Post(string path,object body) {
         HttpClient http;
         lock (_gate) http=_http ?? throw new ServiceError(L10n.Get("signer_not_ready"),503);
@@ -75,8 +103,11 @@ public sealed class CommandProxy(TeslaClient tesla,TeslaOptions options,ILogger<
         try {
             using var response=await http.SendAsync(req);
             var statusCode=(int)response.StatusCode;
-            if (!response.IsSuccessStatusCode)
-                throw new ServiceError(L10n.Get("command_http_error",statusCode),statusCode is >=400 and <500?statusCode:502);
+            if (!response.IsSuccessStatusCode) {
+                var cause=FailureKey(statusCode,await response.Content.ReadAsStringAsync());
+                throw new ServiceError(L10n.Get("command_http_error",statusCode,L10n.Get("proxy_cause_"+cause)),
+                    statusCode is >=400 and <500?statusCode:502);
+            }
             using var doc=JsonDocument.Parse(await response.Content.ReadAsStringAsync());
             if (doc.RootElement.TryGetProperty("response",out var result) && result.ValueKind==JsonValueKind.Object &&
                 result.TryGetProperty("result",out var ok) && ok.ValueKind==JsonValueKind.False)

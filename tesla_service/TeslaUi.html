@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Tesla Service 0.3.8</title>
-  <meta name="tesla-ui-version" content="0.3.8">
-  <link rel="stylesheet" href="tesla-ui-0.3.8.css">
-  <script defer src="tesla-resources-0.3.8.js"></script>
-  <script defer src="tesla-ui-0.3.8.js"></script>
+  <title>Tesla Service 0.3.9</title>
+  <meta name="tesla-ui-version" content="0.3.9">
+  <link rel="stylesheet" href="tesla-ui-0.3.9.css">
+  <script defer src="tesla-resources-0.3.9.js"></script>
+  <script defer src="tesla-ui-0.3.9.js"></script>
 </head>
 <body>
   <main>
@@ -89,7 +89,7 @@
     </article>
     <article>
       <div class="section-head"><div><h2>Home Assistant / MQTT</h2><p>[[loc:mqtt_help]]</p></div><span class="pill" id="mqttBadge">–</span></div>
-      <dl><dt>[[loc:entities_published]]</dt><dd id="mqttCount">–</dd><dt>[[loc:telemetry_mqtt_link]]</dt><dd id="telemetryLinkState">–</dd><dt>[[loc:telemetry_source]]</dt><dd id="telemetrySource">–</dd><dt>[[loc:telemetry_vehicle_link]]</dt><dd id="telemetryVehicleState">–</dd><dt>[[loc:telemetry_last_signal]]</dt><dd id="telemetryLastSignal">–</dd><dt>[[loc:signals_received]]</dt><dd id="telemetryCount">–</dd><dt>Status</dt><dd id="mqttMessage">–</dd></dl>
+      <dl><dt>[[loc:entities_published]]</dt><dd id="mqttCount">–</dd><dt>[[loc:telemetry_mqtt_link]]</dt><dd id="telemetryLinkState">–</dd><dt>[[loc:telemetry_source]]</dt><dd id="telemetrySource">–</dd><dt>[[loc:telemetry_packets]]</dt><dd id="telemetryPackets">–</dd><dt>[[loc:telemetry_vehicle_link]]</dt><dd id="telemetryVehicleState">–</dd><dt>[[loc:telemetry_last_signal]]</dt><dd id="telemetryLastSignal">–</dd><dt>[[loc:signals_received]]</dt><dd id="telemetryCount">–</dd><dt>Status</dt><dd id="mqttMessage">–</dd></dl>
       <p class="quiet">[[loc:mqtt_configuration_help]]</p>
     </article>
     <article>
@@ -111,6 +111,7 @@
       <p>[[loc:telemetry_help]]</p>
       <div class="vehicle-row"><label for="telemetryProfile">[[loc:telemetry_profile]]</label><select id="telemetryProfile">
         <option value="everyday">[[loc:profile_everyday]]</option>
+        <option value="baseClimate">[[loc:profile_base_climate]]</option>
         <option value="extended">[[loc:profile_extended]]</option>
         <option value="all">[[loc:profile_all]]</option>
         <option value="custom">[[loc:profile_custom]]</option>

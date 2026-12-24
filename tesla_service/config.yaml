@@ -1,5 +1,5 @@
 name: Tesla Service
-version: "0.3.8"
+version: "0.3.9"
 slug: tesla_service
 description: Tesla Fleet API, signed commands, MQTT Discovery and Fleet Telemetry bridge
 arch:
@@ -40,7 +40,7 @@ options:
   telemetry_host: ""
   telemetry_port: 443
   telemetry_ca_file: tesla-telemetry-ca.pem
-  telemetry_mqtt_source: remote
+  telemetry_mqtt_source: local
   telemetry_mqtt_host: ""
   telemetry_mqtt_port: 8883
   telemetry_mqtt_username: ""
@@ -66,7 +66,7 @@ schema:
   telemetry_host: str
   telemetry_port: int(1,65535)
   telemetry_ca_file: str
-  telemetry_mqtt_source: list(remote|local)
+  telemetry_mqtt_source: list(remote|local|disabled)
   telemetry_mqtt_host: str
   telemetry_mqtt_port: int(1,65535)
   telemetry_mqtt_username: str

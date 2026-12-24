@@ -1,3 +1,13 @@
+## 0.3.9
+
+- Add an optional compact profile with HVAC, five seat heaters and steering wheel heat.
+
+- Default to local telemetry for installations without a remote broker, verify MQTT subscriptions and show raw packet counts before VIN filtering.
+
+- Use signed seat_position commands for both rows and publish rear heater selects.
+- Use the signed on/off steering wheel command and report measured state.
+- Process MQTT controls immediately and check for updates faster after commands.
+
 ## 0.3.8
 
 - Verify accepted climate, front seat heating, steering wheel heat level and

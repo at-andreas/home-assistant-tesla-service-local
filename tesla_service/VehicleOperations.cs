@@ -89,6 +89,7 @@ public sealed class VehicleOperations(TeslaClient tesla,CommandProxy signer,Tesl
         commands=Commands.OrderBy(x=>x), reads=Reads.Keys,
         telemetryFields=VehicleFields.DefaultTelemetry(options.LocationEnabled),
         telemetryProfiles=new {
+            baseClimate=TelemetryCatalog.BaseClimate(options.LocationEnabled),
             everyday=TelemetryCatalog.Everyday(options.LocationEnabled),
             extended=TelemetryCatalog.Extended(options.LocationEnabled,false),
             all=TelemetryCatalog.Extended(options.LocationEnabled,true)

@@ -19,11 +19,21 @@ public sealed class MqttBridge(TeslaOptions options,TeslaClient tesla,VehicleOpe
     private volatile string? _vin;
     private GpsReading? _gps;
     private VehicleConnectivity? _telemetryConnection;
+    private readonly SemaphoreSlim _commandSignal=new(0);
+    private DateTimeOffset _fastUntil;
     private DateTimeOffset _lastSnapshot=DateTimeOffset.MinValue;
     private bool _restored;
     private volatile bool _connected,_remoteConnected;
     private int _entityCount;
     private long _telemetryCount;
+    private volatile bool _telemetrySubscribed;
+    private long _telemetryPackets;
+    private bool CheckSubscription(MqttClientSubscribeResult result) {
+        var topics=result.Items.Where(item=>item.TopicFilter.Topic.StartsWith(RawBase+"/",StringComparison.Ordinal)).ToArray();
+        bool ok=topics.Length==2 && topics.All(item=>(int)item.ResultCode<128);
+        if(!ok) logger.LogWarning("Telemetry MQTT subscription rejected or incomplete. Check broker read permissions.");
+        return ok;
+    }
     private long _lastTelemetryUnixMs;
     private string _message=L10n.Get("mqtt_disabled");
     private IMqttClient? _local;
@@ -32,9 +42,10 @@ public sealed class MqttBridge(TeslaOptions options,TeslaClient tesla,VehicleOpe
     public object Status() {
         var lastSignal=Interlocked.Read(ref _lastTelemetryUnixMs);
         var telemetrySource=options.UseLocalTelemetryMqtt?"local":
-            string.IsNullOrWhiteSpace(options.TelemetryMqttHost)?"disabled":"remote";
+            options.UseRemoteTelemetryMqtt?"remote":"disabled";
         return new {enabled=options.MqttEnabled,connected=_connected,
-            telemetryConnected=options.UseLocalTelemetryMqtt?_connected:_remoteConnected,
+            telemetryConnected=_telemetrySubscribed && (options.UseLocalTelemetryMqtt?_connected:_remoteConnected),
+            telemetryPackets=Interlocked.Read(ref _telemetryPackets),telemetryVehicleSelected=_vin!=null,
             telemetrySource,telemetryVehicleState=_telemetryConnection?.State??"unknown",
             telemetryLastSignalAt=lastSignal>0?(DateTimeOffset?)DateTimeOffset.FromUnixTimeMilliseconds(lastSignal):null,
             entities=Volatile.Read(ref _entityCount),telemetrySignals=Interlocked.Read(ref _telemetryCount),message=_message};
@@ -72,6 +83,7 @@ public sealed class MqttBridge(TeslaOptions options,TeslaClient tesla,VehicleOpe
                 msg.Topic.StartsWith(Topic("set/"),StringComparison.Ordinal) &&
                 msg.Payload.Length<=128 && _commands.Count<16) {
                 _commands.Enqueue((_vin,msg.Topic[Topic("set/").Length..],Encoding.UTF8.GetString(msg.Payload.ToArray()),DateTimeOffset.UtcNow));
+                _commandSignal.Release();
             }
             return Task.CompletedTask;
         };
@@ -91,6 +103,7 @@ public sealed class MqttBridge(TeslaOptions options,TeslaClient tesla,VehicleOpe
                         _last.Clear();_incoming.Clear();_lastSnapshot=DateTimeOffset.MinValue;
                         _gps=null;_savedGps=null;_chargingGps=null;_telemetryConnection=null;_restored=false;_sent.Clear();
                         Interlocked.Exchange(ref _lastTelemetryUnixMs,0);
+                        Interlocked.Exchange(ref _telemetryCount,0);
                         _vin=vin;
                     }
                     if(!local.IsConnected) {
@@ -109,7 +122,8 @@ public sealed class MqttBridge(TeslaOptions options,TeslaClient tesla,VehicleOpe
                             sub.WithTopicFilter(x=>x.WithTopic(RawBase+"/+/v/+").WithAtLeastOnceQoS());
                             sub.WithTopicFilter(x=>x.WithTopic(RawBase+"/+/connectivity").WithAtLeastOnceQoS());
                         }
-                        await local.SubscribeAsync(sub.Build(),timeout.Token);
+                        var result=await local.SubscribeAsync(sub.Build(),timeout.Token);
+                        if(options.UseLocalTelemetryMqtt)_telemetrySubscribed=CheckSubscription(result);
                         _sent.Clear();_connected=true;
                         await Publish(Base+"/availability","online",timeout.Token);
                     }
@@ -136,7 +150,7 @@ public sealed class MqttBridge(TeslaOptions options,TeslaClient tesla,VehicleOpe
                     logger.LogWarning("MQTT bridge operation failed; retrying.");
                     if(local.IsConnected) {try{await local.DisconnectAsync();}catch{}}
                 }
-                await Task.Delay(TimeSpan.FromSeconds(5),stoppingToken);
+                await _commandSignal.WaitAsync(TimeSpan.FromSeconds(DateTimeOffset.UtcNow<_fastUntil?1:5),stoppingToken);
             }
             await remoteTask;
         } catch(OperationCanceledException) when(stoppingToken.IsCancellationRequested){}
@@ -151,7 +165,7 @@ public sealed class MqttBridge(TeslaOptions options,TeslaClient tesla,VehicleOpe
     }
     private volatile bool _republish;
     private async Task RemoteLoop(IMqttClient remote,CancellationToken stop) {
-        if(options.UseLocalTelemetryMqtt||string.IsNullOrWhiteSpace(options.TelemetryMqttHost))return;
+        if(!options.UseRemoteTelemetryMqtt)return;
         while(!stop.IsCancellationRequested) {
             try {
                 if(!remote.IsConnected) {
@@ -163,18 +177,23 @@ public sealed class MqttBridge(TeslaOptions options,TeslaClient tesla,VehicleOpe
                     timeout.CancelAfter(TimeSpan.FromSeconds(15));
                     await remote.ConnectAsync(opts,timeout.Token);
                     if(!remote.IsConnected)throw new InvalidOperationException("Telemetry MQTT rejected");
-                    await remote.SubscribeAsync(_factory.CreateSubscribeOptionsBuilder()
+                    var result=await remote.SubscribeAsync(_factory.CreateSubscribeOptionsBuilder()
                         .WithTopicFilter(x=>x.WithTopic(RawBase+"/+/v/+").WithAtLeastOnceQoS())
                         .WithTopicFilter(x=>x.WithTopic(RawBase+"/+/connectivity").WithAtLeastOnceQoS()).Build(),timeout.Token);
+                    _telemetrySubscribed=CheckSubscription(result);
                 }
                 _remoteConnected=remote.IsConnected;
             }catch(OperationCanceledException) when(stop.IsCancellationRequested){break;}
-             catch(Exception){_remoteConnected=false;logger.LogWarning("Remote telemetry MQTT not available.");}
+             catch(Exception){
+                _remoteConnected=false;
+                if(remote.IsConnected)try{await remote.DisconnectAsync();}catch{}
+                logger.LogWarning("Remote telemetry MQTT not available.");}
             try{await Task.Delay(TimeSpan.FromSeconds(10),stop);}catch(OperationCanceledException){break;}
         }
         if(remote.IsConnected)try{await remote.DisconnectAsync();}catch{}
     }
     private void HandleTelemetry(MqttApplicationMessage msg) {
+        if(!msg.Retain)Interlocked.Increment(ref _telemetryPackets);
         var parts=msg.Topic.Split('/');
         if(msg.Retain||parts.Length<4||parts[0]!="tesla"||parts[1]!="telemetry"||parts[2]!=_vin||msg.Payload.Length>16384)return;
         try {
@@ -265,7 +284,7 @@ public sealed class MqttBridge(TeslaOptions options,TeslaClient tesla,VehicleOpe
             _climateVerificationTask = VerifyClimateAsync(vin, stop);
         if(options.MqttControls&&_commands.TryDequeue(out var command)){
             if(command.Vin!=vin || DateTimeOffset.UtcNow-command.At>TimeSpan.FromSeconds(30))return;
-            try{await HandleCommand(vin,command.Key,command.Payload);await Publish(Topic("command_result"),"OK",stop,false);}
+            try{await HandleCommand(vin,command.Key,command.Payload);_fastUntil=DateTimeOffset.UtcNow.AddSeconds(25);await Publish(Topic("command_result"),"OK",stop,false);}
             catch(ServiceError e){await Publish(Topic("command_result"),e.Message,stop,false);}
             catch(Exception){await Publish(Topic("command_result"),L10n.Get("command_failed"),stop,false);}
         }
@@ -363,12 +382,17 @@ public sealed class MqttBridge(TeslaOptions options,TeslaClient tesla,VehicleOpe
         foreach(var b in new[]{("open_charge_port","Open charge port"),("close_charge_port","Close charge port"),
             ("honk_horn","Honk horn"),("flash_lights","Flash lights"),("open_front_trunk","Open front trunk"),("toggle_rear_trunk","Toggle rear trunk")})
             await PublishControl("button",b.Item1,b.Item2,new(){["command_topic"]=Topic("set/"+b.Item1),["payload_press"]="PRESS"},stop);
-        if(Value("steering_wheel_heat_level") is string wheel && int.TryParse(wheel,out var wheelLevel) && wheelLevel is >=0 and <=2) {
-            var levels=new[]{"off","low","high"};
-            await PublishControl("select","steering_wheel_heater","Steering wheel heater",new(){
-                ["state_topic"]=Topic("control/steering_wheel_heater"),["command_topic"]=Topic("set/steering_wheel_heater"),["options"]=levels},stop);
-            await PublishOnce(Topic("control/steering_wheel_heater"),levels[wheelLevel],stop);
-        }
+        // The signed proxy supports on/off. Prefer the most recent measured value.
+        var wheel=_last.GetValueOrDefault("steering_wheel_heater");
+        var levelReading=_last.GetValueOrDefault("steering_wheel_heat_level");
+        string? wheelState=wheel?.Value switch {"ON"=>"on","OFF"=>"off",_=>null};
+        if(levelReading!=null && (wheelState==null || levelReading.ObservedAt>wheel!.ObservedAt)
+            && int.TryParse(levelReading.Value,out var wheelLevel) && wheelLevel is >=0 and <=2)
+            wheelState=wheelLevel==0?"off":"on";
+        await PublishControl("select","steering_wheel_heater","Steering wheel heater",new(){
+            ["state_topic"]=Topic("control/steering_wheel_heater"),["command_topic"]=Topic("set/steering_wheel_heater"),
+            ["options"]=new[]{"off","on"}},stop);
+        if(wheelState!=null)await PublishOnce(Topic("control/steering_wheel_heater"),wheelState,stop);
         if(Value("locked") is string locked) {
             await PublishControl("lock",LegacyIds.Suffix("lock"),L10n.GetEnglish("control_lock"),new(){["state_topic"]=Topic("control/lock"),["command_topic"]=Topic("set/lock"),["state_locked"]="LOCKED",["state_unlocked"]="UNLOCKED",["payload_lock"]="LOCK",["payload_unlock"]="UNLOCK"},stop);
             await PublishOnce(Topic("control/lock"),locked=="ON"?"LOCKED":"UNLOCKED",stop);
@@ -390,11 +414,14 @@ public sealed class MqttBridge(TeslaOptions options,TeslaClient tesla,VehicleOpe
                 await PublishControl("number",item.Item1,item.Item2,new(){["state_topic"]=Topic("control/"+item.Item3),["command_topic"]=Topic("set/"+item.Item3),["min"]=item.Item4,["max"]=item.Item5,["step"]=1,["unit_of_measurement"]=item.Item6},stop);
                 await PublishOnce(Topic("control/"+item.Item3),number,stop);
             }
-        foreach(var item in new[]{("seat_heater_left",LegacyIds.Suffix("front_left_seat_heater"),L10n.GetEnglish("control_seat_left"),0),("seat_heater_right",LegacyIds.Suffix("front_right_seat_heater"),L10n.GetEnglish("control_seat_right"),1)})
-            if(int.TryParse(Value(item.Item1),out int level)&&level is >=0 and <=3) {
-                await PublishControl("select",item.Item2,item.Item3,new(){["state_topic"]=Topic("control/"+item.Item2),["command_topic"]=Topic("set/"+item.Item2),["options"]=new[]{"off","low","medium","high"}},stop);
-                await PublishOnce(Topic("control/"+item.Item2),new[]{"off","low","medium","high"}[level],stop);
-            }
+        foreach(var (key,position) in SeatControls) {
+            var sensor=ClimateCommandConfirmation.SeatSensors[position];
+            var title=L10n.GetEnglish(position switch {0=>"control_seat_left",1=>"control_seat_right",_=>"field_"+sensor});
+            await PublishControl("select",key,title,new(){["state_topic"]=Topic("control/"+key),
+                ["command_topic"]=Topic("set/"+key),["options"]=SeatLevels},stop);
+            if(int.TryParse(Value(sensor),out int level) && level is >=0 and <=3)
+                await PublishOnce(Topic("control/"+key),SeatLevels[level],stop);
+        }
         if(Value("climate_running") is string hvac&&Value("driver_temperature") is string target&&Value(LegacyIds.Suffix("inside_temperature")) is string current) {
             await PublishControl("climate",LegacyIds.Suffix("climate"),L10n.GetEnglish("control_climate"),new(){
                 ["mode_state_topic"]=Topic("control/hvac"),["mode_command_topic"]=Topic("set/hvac"),["modes"]=new[]{"off","heat_cool"},
@@ -406,6 +433,13 @@ public sealed class MqttBridge(TeslaOptions options,TeslaClient tesla,VehicleOpe
             await PublishOnce(Topic("control/inside"),current,stop);
         }
     }
+    private static readonly Dictionary<string,int> SeatControls = new() {
+        [LegacyIds.Suffix("front_left_seat_heater")]=0,
+        [LegacyIds.Suffix("front_right_seat_heater")]=1,
+        ["rear_left_seat_heater"]=2, ["rear_center_seat_heater"]=4, ["rear_right_seat_heater"]=5
+    };
+    private static readonly string[] SeatLevels = ["off","low","medium","high"];
+
     private async Task HandleCommand(string vin,string key,string payload) {
         if(key==LegacyIds.Suffix("wake")&&payload=="PRESS"){await tesla.WakeVehicle(vin);return;}
         if(key==LegacyIds.Suffix("refresh")&&payload=="PRESS"){await tesla.FetchLiveVehicle(vin);return;}
@@ -417,8 +451,8 @@ public sealed class MqttBridge(TeslaOptions options,TeslaClient tesla,VehicleOpe
             case "flash_lights" when payload=="PRESS":command="flash_lights";break;
             case "open_front_trunk" when payload=="PRESS":command="actuate_trunk";parameters=new{which_trunk="front"};break;
             case "toggle_rear_trunk" when payload=="PRESS":command="actuate_trunk";parameters=new{which_trunk="rear"};break;
-            case "steering_wheel_heater" when payload is "off" or "low" or "high":
-                command="remote_steering_wheel_heat_level_request";parameters=new{level=Array.IndexOf(new[]{"off","low","high"},payload)};break;
+            case "steering_wheel_heater" when payload is "off" or "on":
+                command="remote_steering_wheel_heater_request";parameters=new{on=payload=="on"};break;
             case "lock" when payload is "LOCK" or "UNLOCK":command=payload=="LOCK"?"door_lock":"door_unlock";break;
             case "port" when payload is "OPEN" or "CLOSE":command=payload=="OPEN"?"charge_port_door_open":"charge_port_door_close";break;
             case "charge" when payload is "ON" or "OFF":command=payload=="ON"?"charge_start":"charge_stop";break;
@@ -428,8 +462,10 @@ public sealed class MqttBridge(TeslaOptions options,TeslaClient tesla,VehicleOpe
                 command="set_temps";parameters=new{driver_temp=t,passenger_temp=t};break;
             case "charge_limit" when int.TryParse(payload,out int pct)&&pct is >=50 and <=100:command="set_charge_limit";parameters=new{percent=pct};break;
             case "charge_amps" when int.TryParse(payload,out int amps)&&amps is >=1 and <=48:command="set_charging_amps";parameters=new{charging_amps=amps};break;
-            case var seatKey when (seatKey==LegacyIds.Suffix("front_left_seat_heater") || seatKey==LegacyIds.Suffix("front_right_seat_heater")) && payload is ("off" or "low" or "medium" or "high"):
-                command="remote_seat_heater_request";parameters=new{heater=key==LegacyIds.Suffix("front_left_seat_heater")?0:1,level=Array.IndexOf(new[]{"off","low","medium","high"},payload)};break;
+            case var seatKey when SeatControls.TryGetValue(seatKey,out int position) && SeatLevels.Contains(payload):
+                command="remote_seat_heater_request";
+                parameters=new{seat_position=position,level=Array.IndexOf(SeatLevels,payload)};
+                break;
             default:throw new ServiceError(L10n.Get("mqtt_command_invalid"));
         }
         await operations.Command(vin,command,new(JsonSerializer.SerializeToElement(parameters),true));

@@ -18,8 +18,13 @@ public sealed class TeslaOptions {
     [JsonPropertyName("telemetry_host")] public string TelemetryHost { get; set; } = "";
     [JsonPropertyName("telemetry_port")] public int TelemetryPort { get; set; } = 443;
     [JsonPropertyName("telemetry_ca_file")] public string TelemetryCaFile { get; set; } = "tesla-telemetry-ca.pem";
-    [JsonPropertyName("telemetry_mqtt_source")] public string TelemetryMqttSource { get; set; } = "remote";
-    public bool UseLocalTelemetryMqtt => string.Equals(TelemetryMqttSource, "local", StringComparison.OrdinalIgnoreCase);
+    [JsonPropertyName("telemetry_mqtt_source")] public string TelemetryMqttSource { get; set; } = "local";
+    // Existing HA installations retain the old remote + empty host defaults.
+    public bool UseLocalTelemetryMqtt => string.Equals(TelemetryMqttSource, "local", StringComparison.OrdinalIgnoreCase)
+        || (string.Equals(TelemetryMqttSource, "remote", StringComparison.OrdinalIgnoreCase)
+            && string.IsNullOrWhiteSpace(TelemetryMqttHost));
+    public bool UseRemoteTelemetryMqtt => string.Equals(TelemetryMqttSource, "remote", StringComparison.OrdinalIgnoreCase)
+        && !string.IsNullOrWhiteSpace(TelemetryMqttHost);
     [JsonPropertyName("telemetry_mqtt_host")] public string TelemetryMqttHost { get; set; } = "";
     [JsonPropertyName("telemetry_mqtt_port")] public int TelemetryMqttPort { get; set; } = 8883;
     [JsonPropertyName("telemetry_mqtt_username")] public string TelemetryMqttUsername { get; set; } = "";

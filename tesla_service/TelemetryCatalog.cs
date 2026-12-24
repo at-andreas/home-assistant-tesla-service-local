@@ -20,6 +20,36 @@ public sealed record TelemetryDocumentation(
 public static class TelemetryCatalog {
     private static readonly TelemetryDocumentation Documentation =
         EmbeddedAssets.ReadJson<TelemetryDocumentation>("telemetry-catalog.json");
+    public static Dictionary<string,int> BaseClimate(bool location) {
+        var signals=new Dictionary<string,int>(StringComparer.Ordinal) {
+            ["ACChargingPower"]=60,
+            ["BatteryLevel"]=60,
+            ["ChargeAmps"]=60,
+            ["DetailedChargeState"]=30,
+            ["InsideTemp"]=60,
+            ["Locked"]=30,
+            ["Odometer"]=60,
+            ["OutsideTemp"]=60,
+            ["RatedRange"]=60,
+            ["Soc"]=60,
+            ["TpmsPressureFl"]=60,
+            ["TpmsPressureFr"]=60,
+            ["TpmsPressureRl"]=60,
+            ["TpmsPressureRr"]=60,
+            ["HvacPower"]=10,
+            ["HvacLeftTemperatureRequest"]=10,
+            ["HvacRightTemperatureRequest"]=10,
+            ["SeatHeaterLeft"]=10,
+            ["SeatHeaterRight"]=10,
+            ["SeatHeaterRearLeft"]=10,
+            ["SeatHeaterRearCenter"]=10,
+            ["SeatHeaterRearRight"]=10,
+            ["HvacSteeringWheelHeatLevel"]=10,
+        };
+        if(location) signals["Location"]=60;
+        return signals;
+    }
+
     public static string Source => Documentation.Source;
     public static string Retrieved => Documentation.Retrieved;
     public static IReadOnlyList<TelemetrySignal> Fields => Documentation.Fields;
