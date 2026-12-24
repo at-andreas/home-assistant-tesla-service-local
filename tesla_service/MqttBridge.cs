@@ -17,6 +17,7 @@ public sealed class MqttBridge(TeslaOptions options,TeslaClient tesla,VehicleOpe
     private readonly Dictionary<string,string> _sent=new();
     private readonly Dictionary<string,VehicleReading> _last=new();
     private volatile string? _vin;
+    private FirmwareHistory? _firmware;
     private GpsReading? _gps;
     private VehicleConnectivity? _telemetryConnection;
     private readonly SemaphoreSlim _refreshSignal=new(0);
@@ -156,6 +157,8 @@ public sealed class MqttBridge(TeslaOptions options,TeslaClient tesla,VehicleOpe
             if(!_restored) {
                 var saved=store.Get<List<VehicleReading>>("mqtt-cache:"+vin);
                 if(saved!=null)foreach(var r in saved)_last[r.Suffix]=r;
+                _firmware=FirmwareHistory.Observe(store.Get<FirmwareHistory>("firmware:"+vin),
+                    _last.GetValueOrDefault("firmware"));
                 if(options.LocationEnabled) {
                     _gps=store.Get<GpsReading>("mqtt-gps:"+vin);
                     _chargingGps=store.Get<GpsReading>("mqtt-charging-gps:"+vin);
@@ -270,7 +273,21 @@ public sealed class MqttBridge(TeslaOptions options,TeslaClient tesla,VehicleOpe
         var telemetry=_telemetryConnection;
         if(telemetry!=null&&(status==null||telemetry.ObservedAt>status.ObservedAt))status=telemetry;
         if(status!=null)changed|=Merge(new("status",L10n.GetEnglish("online_status"),status.State=="online"?"ON":"OFF",null,"connectivity",true,null,status.ObservedAt,"status"));
+        var history=FirmwareHistory.Observe(_firmware,_last.GetValueOrDefault("firmware"));
+        if(history!=null && history!=_firmware) {
+            store.Put("firmware:"+vin,history);
+            _firmware=history;
+        }
         if(changed)store.Put("mqtt-cache:"+vin,_last.Values.ToList());
+        if(tesla.PendingFailure is { } failure) {
+            var known=failure.Vehicle==vin ? history : null;
+            var payload=JsonSerializer.Serialize(new {
+                source=failure.Source, at=failure.At, current=known?.Current,
+                previous=known?.Previous, since=known?.Since
+            });
+            await Publish(Base+"/errors/400",payload,stop,false);
+            tesla.Acknowledge(failure);
+        }
         if(!options.LocationEnabled) {
             foreach(var key in _last.Where(x=>VehicleFields.IsLocationField(x.Key)).Select(x=>x.Key).ToList())_last.Remove(key);
             _gps=null;

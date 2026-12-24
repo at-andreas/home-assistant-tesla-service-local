@@ -33,7 +33,19 @@ public sealed class TeslaClient {
     private string? _privateKey;
     private readonly string _credentialBinding;
 
-    public TeslaClient(TeslaOptions options, SecureStore store) {
+    private readonly ILogger<TeslaClient>? _logger;
+    internal sealed record Failure(string Source, DateTimeOffset At, string? Vehicle);
+    private Failure? _failure;
+    internal Failure? PendingFailure => Volatile.Read(ref _failure);
+    internal void Acknowledge(Failure failure) => Interlocked.CompareExchange(ref _failure,null,failure);
+    internal void ReportBadRequest(string source,string? vehicle) {
+        _logger?.LogWarning("Tesla {Source} returned HTTP 400. Request rejected.",source);
+        // Coalesce bursts while MQTT is reconnecting. Never publish the VIN or upstream response.
+        Interlocked.Exchange(ref _failure,new Failure(source,DateTimeOffset.UtcNow,vehicle));
+    }
+
+    public TeslaClient(TeslaOptions options, SecureStore store, ILogger<TeslaClient>? logger=null) {
+        _logger=logger;
         _options = options;
         _store = store;
         _credentialBinding = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(options.ClientId)));
@@ -455,6 +467,8 @@ public sealed class TeslaClient {
         using(response) {
             int status = (int)response.StatusCode;
             if (!response.IsSuccessStatusCode) {
+                if(status==400 && !tokenEndpoint)
+                    ReportBadRequest("Fleet API",req.RequestUri?.AbsolutePath.Split('/').FirstOrDefault(ValidVin));
                 if(tokenEndpoint && status is 400 or 401) {
                     // Inspect only the OAuth error code, not the response text.
                     var parsed = await TryJson(response);

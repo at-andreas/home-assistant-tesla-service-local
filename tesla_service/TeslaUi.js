@@ -1,5 +1,5 @@
 "use strict";
-const UI_VERSION="0.3.10";
+const UI_VERSION="0.3.11";
 const t=(key,...args)=>(globalThis.TeslaResources?.[key]??key).replace(/\{(\d+)\}/g,(match,index)=>args[index]??match);
 const $=id=>document.getElementById(id);
 let authenticated=false;
@@ -102,11 +102,13 @@ async function status(){
     $("signerBadge").textContent=signerReady?t("signer_active"):t("not_ready");
     $("signerBadge").className="pill "+(signerReady?"ok":"warn");
     if(!capsLoaded){
+      catalogue=await request("api/profiles");
+      for(const model of Object.keys(catalogue.models))
+        $("telemetryModel").add(new Option(model+(model==="Model Y"?"":" ("+t("pkg_untested")+")"),model));
       for(const cmd of c.commands)$("commandSelect").add(new Option(t("command_"+cmd),cmd));
       for(const read of c.reads)$("readSelect").add(new Option(t("read_"+read),read));
       telemetryProfiles=c.telemetryProfiles||{everyday:c.telemetryFields};
-      $("telemetryFields").value=JSON.stringify(telemetryProfiles.everyday,null,2);
-      updateProfileCount();
+      await loadModel();
       if(c.virtualKeyUrl){$("pairKey").href=c.virtualKeyUrl;$("pairKey").hidden=false;}
       capsLoaded=true;
     }
@@ -118,7 +120,7 @@ async function status(){
     }
   }catch(e){notice(e.message,true);}
 }
-async function work(button,task){
+async function work(button,task,onError=notice){
   if(busy)return;
   busy=true;
   const old=button.textContent;
@@ -126,7 +128,7 @@ async function work(button,task){
   button.textContent=t("please_wait");button.disabled=true;
   $("login").disabled=true;$("refresh").disabled=true;$("vehicles").disabled=true;
   syncVehicleButtons();
-  try{await task();}catch(e){notice(e.message,true);}
+  try{await task();}catch(e){onError(e.message,true);}
   finally{button.textContent=old;busy=false;if($("vehicleSelect").options.length>1) $("vehicleSelect").disabled=false; else $("vehicleSelect").disabled=selectWasDisabled;await status();}
 }
 $("register").onclick=async()=>{
@@ -242,15 +244,16 @@ const commandExamples={
   schedule_software_update:{offset_sec:0},set_scheduled_charging:{enable:true,time:420}
 };
 function telemetryResult(data,submitted){
+  const report=submitted?streamNotice:notice;
   const result=data?.response??data;
   const skipped=Object.entries(result?.skipped_vehicles??{})
     .filter(([,v])=>Array.isArray(v)?v.length>0:Boolean(v)).map(([key])=>key);
   if(skipped.length || result?.updated_vehicles===0){
-    notice(t("streaming_skipped")+(skipped.length?" ("+skipped.join(", ")+")":""),true);
-  }else if(submitted)notice(t("streaming_sent"));
-  else if(result?.synced===true)notice(t("streaming_synced"));
-  else if(result?.limit_reached===true)notice(t("streaming_limit"),true);
-  else notice(t("streaming_unconfirmed"),true);
+    report(t("streaming_skipped")+(skipped.length?" ("+skipped.join(", ")+")":""),true);
+  }else if(submitted)report(t("streaming_sent"));
+  else if(result?.synced===true)report(t("streaming_synced"));
+  else if(result?.limit_reached===true)report(t("streaming_limit"),true);
+  else report(t("streaming_unconfirmed"),true);
 }
 function showOperation(data){$("operationResult").textContent=JSON.stringify(data,null,2);$("operationResult").hidden=false;}
 function baseVehicle(){return "api/vehicles/"+getVin();}
@@ -288,23 +291,137 @@ function updateProfileCount(){
   try{const fields=JSON.parse($("telemetryFields").value);$("profileCount").textContent=t("profile_count",Object.keys(fields).length);}
   catch{$("profileCount").textContent="";}
 }
-$("telemetryProfile").onchange=()=>{
-  const profile=$("telemetryProfile").value;
-  if(telemetryProfiles[profile])$("telemetryFields").value=JSON.stringify(telemetryProfiles[profile],null,2);
+let catalogue, savedProfiles={}, profileRequest=0;
+function streamNotice(message,error=false){
+  const area=$("streamNotice");
+  area.textContent=message;
+  area.hidden=!message;
+  area.classList.toggle("error",error);
+}
+function profileFields(){
+  const data=JSON.parse($("telemetryFields").value);
+  if(!data||Array.isArray(data)||typeof data!=="object"||!Object.keys(data).length)throw new Error();
+  return data;
+}
+function preview(fields){
+  $("telemetryFields").value=JSON.stringify(fields,null,2);
   updateProfileCount();
+}
+function resetChecks(label){
+  for(const box of $("packageList").querySelectorAll("input"))box.checked=false;
+  $("packageSummary").textContent=label;
+  $("deleteProfile").hidden=true;
+}
+function applyPackages(){
+  const fields={},labels=[];
+  for(const box of $("packageList").querySelectorAll("input:checked")){
+    Object.assign(fields,catalogue.packages[box.value]);
+    labels.push(t("pkg_"+box.value));
+  }
+  $("packageSummary").textContent=labels.join(", ")||t("pkg_none");
+  $("preset").value="";
+  $("deleteProfile").hidden=true;
+  preview(fields);
+}
+function togglePackages(checked){
+  for(const box of $("packageList").querySelectorAll("input"))box.checked=checked;
+  applyPackages();
+}
+function renderPresets(){
+  const menu=$("preset");
+  menu.replaceChildren(new Option(t("profile_custom"),""));
+  const model=$("telemetryModel").value;
+  menu.add(new Option("Tesla "+model+" - "+t("pkg_all"),"modelAll"));
+  if(model==="Model Y")menu.add(new Option("Tesla Model Y - Standard","modelStandard"));
+  for(const [key,label] of Object.entries({everyday:"everyday",baseClimate:"base_climate",extended:"extended",all:"all"}))
+    menu.add(new Option(t("profile_"+label),key));
+  for(const [name,fields] of Object.entries(savedProfiles)){
+    const opt=new Option(name,"user:"+name);
+    opt.disabled=!Object.keys(fields).length;
+    menu.add(opt);
+  }
+}
+function selectPreset(){
+  const key=$("preset").value;
+  if(!key)return;
+  if(key==="modelAll"||key==="modelStandard"){
+    for(const box of $("packageList").querySelectorAll("input"))
+      box.checked=key==="modelAll"||box.value!=="fsd";
+    applyPackages();
+    $("preset").value=key;
+    return;
+  }
+  const custom=key.startsWith("user:");
+  resetChecks(t("pkg_none"));
+  $("deleteProfile").hidden=!custom;
+  preview(custom?savedProfiles[key.slice(5)]:telemetryProfiles[key]);
+}
+async function loadModel(){
+  const model=$("telemetryModel").value,id=++profileRequest;
+  $("modelWarning").hidden=model==="Model Y";
+  $("modelTested").hidden=model!=="Model Y";
+  $("packageList").replaceChildren();
+  $("telemetryProfile").open=false;
+  for(const key of catalogue.models[model]){
+    const count=Object.keys(catalogue.packages[key]).length;
+    if(!count)continue;
+    const label=document.createElement("label"),box=document.createElement("input");
+    box.type="checkbox";box.value=key;box.onchange=applyPackages;
+    label.append(box,t("pkg_"+key)+" ("+count+")");
+    $("packageList").append(label);
+  }
+  savedProfiles={};renderPresets();
+  $("preset").value="everyday";selectPreset();
+  try{
+    const profiles=await request("api/profiles/saved?model="+encodeURIComponent(model));
+    if(id!==profileRequest)return;
+    const selected=$("preset").value;
+    savedProfiles=profiles;renderPresets();$("preset").value=selected;
+  }catch(e){if(id===profileRequest)streamNotice(e.message,true);}
+}
+async function editProfile(remove){
+  const model=$("telemetryModel").value;
+  if(remove&&!$("preset").value.startsWith("user:"))return;
+  const name=remove?$("preset").value.slice(5):prompt(t("pkg_name"))?.trim();
+  if(!name||(remove&&!confirm(t("pkg_remove"))))return;
+  let fields=null;
+  try{if(!remove)fields=profileFields();}
+  catch{streamNotice(t("invalid_signal_intervals"),true);return;}
+  const id=++profileRequest;
+  try{
+    const profiles=await request("api/profiles/"+(remove?"delete":"save"),"POST",{model,name,fields});
+    if(id!==profileRequest)return;
+    savedProfiles=profiles;renderPresets();resetChecks(t("pkg_none"));
+    if(!remove){
+      $("preset").value="user:"+name;selectPreset();streamNotice(t("pkg_saved"));
+    }else streamNotice("");
+  }catch(e){streamNotice(e.message,true);}
+}
+$("telemetryModel").onchange=loadModel;
+$("preset").onchange=selectPreset;
+$("checkAll").onclick=()=>togglePackages(true);
+$("clearAll").onclick=()=>togglePackages(false);
+$("saveProfile").onclick=()=>editProfile(false);
+$("deleteProfile").onclick=()=>editProfile(true);
+$("telemetryFields").oninput=()=>{
+  resetChecks(t("pkg_none"));$("preset").value="";updateProfileCount();
 };
-$("telemetryFields").oninput=()=>{$("telemetryProfile").value="custom";updateProfileCount();};
 $("configureTelemetry").onclick=()=>{
   let fields;
-  try{fields=JSON.parse($("telemetryFields").value);if(!fields||Array.isArray(fields)||typeof fields!=="object")throw new Error();}
-  catch{notice(t("invalid_signal_intervals"),true);return;}
+  try{fields=profileFields();}
+  catch{streamNotice(t("invalid_signal_intervals"),true);return;}
   if(!confirmAction(t("confirm_streaming")))return;
+  streamNotice("");
   work($("configureTelemetry"),async()=>{const result=await request(baseVehicle()+"/telemetry/configure","POST",{fields,confirmed:true});
     showOperation(result);
-    telemetryResult(result,true);});
+    telemetryResult(result,true);},streamNotice);
 };
 $("removeTelemetry").onclick=()=>{
   if(confirmAction(t("confirm_remove_streaming")))
-    work($("removeTelemetry"),async()=>showOperation(await request(baseVehicle()+"/telemetry/delete","POST",{confirmed:true})));
+    work($("removeTelemetry"),async()=>{
+      streamNotice("");
+      showOperation(await request(baseVehicle()+"/telemetry/delete","POST",{confirmed:true}));
+      streamNotice(t("pkg_removed"));
+    },streamNotice);
 };
 status();setInterval(()=>{if(!busy&&!registrationBusy)status();},5000);

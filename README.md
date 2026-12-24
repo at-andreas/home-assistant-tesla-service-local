@@ -1,4 +1,35 @@
-# Tesla Service 0.3.8
+# Tesla Service 0.3.11
+
+Tested with a **Tesla Model Y Long Range Premium (03/2026)**. The vehicle accepted the
+218-signal profile and the separate rear-drive profile. The 219-signal profile still needs
+vehicle verification. Acceptance does not guarantee a reading for every signal.
+
+## Model Y telemetry and diagnostics
+
+Choose a vehicle model and combine signal packages using the checkboxes. Model Y has 20
+packages, including Geo, navigation, climate, seats, media and diagnostics. With location enabled,
+**Tesla Model Y - Standard** selects the 218 previously accepted fields. **Tesla Model Y - All signals**
+adds the FSD distance field. The global experimental catalogue also includes fields for other vehicles.
+Model 3, S, X, Cybertruck and Semi are untested. Report failures through the issue link in the UI
+without including a VIN, tokens or location data.
+
+Model definitions and intervals are seeded into the protected SQLite store on first use.
+Save a named profile to reuse edited intervals for that model. To replace a saved profile,
+save under a new name or delete the old profile first. Saving does not contact the car.
+Disabling location removes geographic fields from the available selection while preserving saved data.
+
+Each selection replaces
+the previous configuration when sent. Location fields require location permission.
+The full profile includes navigation, media and frequent driving updates that may incur costs.
+For `SelfDrivingMilesSinceReset` the service automatically sends `minimum_delta: 1` alongside
+the configured interval. Tesla requires HW4 and firmware 2025.44.25.5 or later for this field.
+
+Fleet API and signed command HTTP 400 responses are logged without request data. With MQTT
+and a selected vehicle, the bridge publishes a non-retained event on `tesla_service/errors/400`.
+The companion Home Assistant automation logs it and maintains one open task in `todo.family`.
+The last observed vehicle firmware change is historical context, not proof of the cause.
+No extra vehicle request is made. Local validation and OAuth errors are excluded.
+
 
 Local Home Assistant app for Tesla Fleet API (Europe), built with C# / ASP.NET Core 10, Kestrel and SQLite. ARM64 and AMD64 are supported.
 

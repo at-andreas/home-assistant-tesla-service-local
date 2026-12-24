@@ -48,7 +48,7 @@ public sealed class TelemetryPipeline : IDisposable {
         mqtt.PublishAsync(Arg.Any<MqttApplicationMessage>(),Arg.Any<CancellationToken>())
             .Returns(call => {
                 var packet = call.Arg<MqttApplicationMessage>();
-                Assert.True(packet.Retain);
+                Assert.Equal(packet.Topic!="tesla_service/errors/400",packet.Retain);
                 Assert.Equal(MqttQualityOfServiceLevel.AtLeastOnce,packet.QualityOfServiceLevel);
                 sent[packet.Topic] = Encoding.UTF8.GetString(packet.Payload.ToArray());
                 return Task.FromResult(new MqttClientPublishResult(1,MqttClientPublishReasonCode.Success,"",[]));
@@ -225,6 +225,52 @@ public sealed class TelemetryPipeline : IDisposable {
         Assert.Equal("LOCKED",sent[Root+"control/lock"]);
         Assert.Equal("OFF",sent[Root+"control/sentry"]);
         Assert.Contains(Root+"gps",sent.Keys);
+    }
+
+    [Fact]
+    public void ProfilesPersistAndRespectLocationPermission() {
+        var profiles=new TelemetryProfilesStore(store,options);
+        var catalogue=profiles.Available;
+        var fields=catalogue.Models["Model Y"].SelectMany(k=>catalogue.Packages[k]).ToDictionary();
+        Assert.Equal(219,fields.Count);
+        Assert.All(fields.Keys,k=>Assert.NotNull(TelemetryCatalog.Find(k)));
+        var wire=JsonSerializer.SerializeToElement(TelemetryCatalog.WireFields(fields));
+        Assert.Equal(1,wire.GetProperty("SelfDrivingMilesSinceReset").GetProperty("minimum_delta").GetInt32());
+        Assert.Equal(5,wire.GetProperty("VehicleSpeed").GetProperty("interval_seconds").GetInt32());
+        Assert.False(wire.GetProperty("VehicleSpeed").TryGetProperty("minimum_delta",out _));
+        var request=new ProfileRequest("Model Y","Test",fields);
+        profiles.Change(request,false);
+        Assert.Throws<ServiceError>(()=>profiles.Change(request,false));
+        var restricted=new TelemetryProfilesStore(store,new TeslaOptions{LocationEnabled=false});
+        Assert.Empty(restricted.Saved("Model 3"));
+        Assert.DoesNotContain(restricted.Saved("Model Y")["Test"].Keys,VehicleFields.IsLocationField);
+        Assert.DoesNotContain(restricted.Available.Packages.Values.SelectMany(p=>p.Keys),VehicleFields.IsLocationField);
+        Assert.Throws<ServiceError>(()=>restricted.Change(request with { Name="New" },false));
+        Assert.Equal(219,profiles.Saved("Model Y")["Test"].Count);
+        profiles.Change(request,true);
+        Assert.Empty(profiles.Saved("Model Y"));
+    }
+
+    [Fact]
+    public async Task RejectionPublishesObservedFirmwareChangeOnceWithoutVehicleId() {
+        await Run();
+        Receive("Version", JsonSerializer.Serialize("2026.1.1 abc"));
+        await Run();
+        Receive("Version", JsonSerializer.Serialize("2026.2.3 def"));
+        var proxy=Substitute.For<ICommandProxy>();
+        proxy.Post(Arg.Any<string>(),Arg.Any<object>()).Returns(Task.FromException<JsonElement>(new ServiceError("private",400)));
+        var service=new VehicleOperations(client,proxy,options);
+        await Assert.ThrowsAsync<ServiceError>(()=>service.Command(Vin,"flash_lights",new(JsonSerializer.SerializeToElement(new {}),true)));
+        await Run();
+        const string topic="tesla_service/errors/400";
+        var data=JsonSerializer.Deserialize<JsonElement>(sent[topic]);
+        Assert.Equal("2026.1.1",data.GetProperty("previous").GetString());
+        Assert.Equal("2026.2.3",data.GetProperty("current").GetString());
+        Assert.DoesNotContain(Vin,sent[topic]);
+        Assert.DoesNotContain("private",sent[topic]);
+        sent.Clear();
+        await Run();
+        Assert.DoesNotContain(topic,sent.Keys);
     }
 
     public void Dispose() {

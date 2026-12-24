@@ -30,10 +30,12 @@ builder.Services.AddDataProtection().SetApplicationName("TeslaService")
 builder.Services.AddSingleton(options);
 builder.Services.AddSingleton(new StorageLocation(dataDir));
 builder.Services.AddSingleton<SecureStore>();
+builder.Services.AddSingleton<TelemetryProfilesStore>();
 builder.Services.AddSingleton<TeslaClient>();
 builder.Services.AddHostedService<TokenRefreshWorker>();
 builder.Services.AddHostedService<VehiclePollWorker>();
 builder.Services.AddSingleton<CommandProxy>();
+builder.Services.AddSingleton<ICommandProxy>(sp=>sp.GetRequiredService<CommandProxy>());
 builder.Services.AddHostedService<CommandProxy>(sp=>sp.GetRequiredService<CommandProxy>());
 builder.Services.AddSingleton<VehicleOperations>();
 builder.Services.AddSingleton<MqttBridge>();
@@ -145,6 +147,16 @@ app.MapPost("/api/vehicles/{vin}/live", async (string vin, string? block, TeslaC
 app.MapPost("/api/vehicles/{vin}/status", async (string vin, TeslaClient service) => await service.VehicleStatus(vin));
 app.MapPost("/api/vehicles/{vin}/wake", async (string vin, TeslaClient service) => await service.WakeVehicle(vin));
 app.MapPost("/api/poll", (PollPlan plan, TeslaClient service) => service.ConfigurePolling(plan));
+app.MapGet("/api/profiles",(TelemetryProfilesStore profiles)=>profiles.Available);
+app.MapGet("/api/profiles/saved",(string model,TelemetryProfilesStore profiles)=>profiles.Saved(model));
+app.MapPost("/api/profiles/save",(ProfileRequest request,TelemetryProfilesStore profiles)=>{
+    profiles.Change(request,false);
+    return profiles.Saved(request.Model);
+});
+app.MapPost("/api/profiles/delete",(ProfileRequest request,TelemetryProfilesStore profiles)=>{
+    profiles.Change(request,true);
+    return profiles.Saved(request.Model);
+});
 app.MapGet("/api/capabilities",(VehicleOperations service)=>service.Capabilities());
 app.MapGet("/api/mqtt/status",(MqttBridge bridge)=>bridge.Status());
 app.MapGet("/api/vehicles/{vin}/detail/{name}",async(string vin,string name,string? itemId,int? page,VehicleOperations service)=>await service.Read(vin,name,itemId,page));

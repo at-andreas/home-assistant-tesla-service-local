@@ -50,6 +50,21 @@ public static class TelemetryCatalog {
         return signals;
     }
 
+    internal static void Validate(Dictionary<string,int> selected,bool location) {
+        if(selected.Count is <1 or >300 || selected.Any(x=>
+            !System.Text.RegularExpressions.Regex.IsMatch(x.Key,@"^[A-Za-z][A-Za-z0-9_]{0,80}\z") ||
+            x.Value is <1 or >3600))
+            throw new ServiceError(L10n.Get("telemetry_fields_invalid"));
+        if(!location && selected.Keys.Any(VehicleFields.IsLocationField))
+            throw new ServiceError(L10n.Get("location_disabled"));
+    }
+
+    // Tesla requires an explicit distance threshold for this signal, even with an interval.
+    internal static Dictionary<string,object> WireFields(Dictionary<string,int> selected) =>
+        selected.ToDictionary(x=>x.Key,x=>x.Key=="SelfDrivingMilesSinceReset"
+            ? (object)new { interval_seconds=x.Value, minimum_delta=1 }
+            : new { interval_seconds=x.Value });
+
     public static string Source => Documentation.Source;
     public static string Retrieved => Documentation.Retrieved;
     public static IReadOnlyList<TelemetrySignal> Fields => Documentation.Fields;

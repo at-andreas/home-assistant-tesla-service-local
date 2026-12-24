@@ -6,7 +6,12 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 
-public sealed class CommandProxy(TeslaClient tesla,TeslaOptions options,ILogger<CommandProxy> logger) : BackgroundService {
+public interface ICommandProxy {
+    bool Ready { get; }
+    Task<JsonElement> Post(string path, object body);
+}
+
+public sealed class CommandProxy(TeslaClient tesla,TeslaOptions options,ILogger<CommandProxy> logger) : BackgroundService, ICommandProxy {
     public const string UpstreamVersion = "0.4.1";
     private readonly object _gate = new();
     private Process? _process;
@@ -100,6 +105,10 @@ public sealed class CommandProxy(TeslaClient tesla,TeslaOptions options,ILogger<
         using var req=new HttpRequestMessage(HttpMethod.Post,path) {Content=JsonContent.Create(body)};
         req.Headers.Authorization=new AuthenticationHeaderValue("Bearer",await tesla.AccessToken());
         tesla.CountFleetRequest();
+        return await SendAsync(http,req);
+    }
+
+    internal static async Task<JsonElement> SendAsync(HttpClient http,HttpRequestMessage req) {
         try {
             using var response=await http.SendAsync(req);
             var statusCode=(int)response.StatusCode;
@@ -108,13 +117,15 @@ public sealed class CommandProxy(TeslaClient tesla,TeslaOptions options,ILogger<
                 throw new ServiceError(L10n.Get("command_http_error",statusCode,L10n.Get("proxy_cause_"+cause)),
                     statusCode is >=400 and <500?statusCode:502);
             }
-            using var doc=JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            var body=await response.Content.ReadAsStringAsync();
+            using var doc=JsonDocument.Parse(body);
+            if(doc.RootElement.ValueKind!=JsonValueKind.Object)
+                throw new ServiceError(L10n.Get("signer_invalid_response"),502);
             if (doc.RootElement.TryGetProperty("response",out var result) && result.ValueKind==JsonValueKind.Object &&
-                result.TryGetProperty("result",out var ok) && ok.ValueKind==JsonValueKind.False)
-                {
-                var reason=result.TryGetProperty("reason",out var error)&&error.ValueKind==JsonValueKind.String?error.GetString():"";
-                var safe=reason is not null&&System.Text.RegularExpressions.Regex.IsMatch(reason,"^[a-zA-Z0-9_ .-]{1,120}$")?": "+reason:"";
-                throw new ServiceError(L10n.Get("command_rejected",safe),409);
+                result.TryGetProperty("result",out var ok) && ok.ValueKind==JsonValueKind.False) {
+                // A rejection can contain identifiers even when the HTTP status is 200.
+                var cause=FailureKey(statusCode,body);
+                throw new ServiceError(L10n.Get("command_rejected",": "+L10n.Get("proxy_cause_"+cause)),409);
             }
             return doc.RootElement.Clone();
         } catch (HttpRequestException) {throw new ServiceError(L10n.Get("signer_unreachable"),503);}

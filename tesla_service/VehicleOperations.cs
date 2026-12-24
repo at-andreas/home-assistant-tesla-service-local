@@ -10,7 +10,7 @@ public sealed record TelemetryRequest(Dictionary<string,int>? Fields,bool Confir
 /// <see href="https://developer.tesla.com/docs/fleet-api/endpoints/vehicle-commands">Vehicle commands</see>
 /// <see href="https://developer.tesla.com/docs/fleet-api/endpoints/vehicle-endpoints">Vehicle endpoints</see>
 /// </summary>
-public sealed class VehicleOperations(TeslaClient tesla,CommandProxy signer,TeslaOptions options) {
+public sealed class VehicleOperations(TeslaClient tesla,ICommandProxy signer,TeslaOptions options) {
     private readonly SemaphoreSlim _commandGate=new(1,1);
     internal ClimateCommandConfirmation ClimateConfirmation { get; } = new();
     // REST commands documented by Tesla. The official SDK decides whether a
@@ -76,7 +76,7 @@ public sealed class VehicleOperations(TeslaClient tesla,CommandProxy signer,Tesl
         try {
             // The proxy performs signing; no automatic wake or retry for control commands.
             var sentAt = DateTimeOffset.UtcNow;
-            var response = await signer.Post(TeslaApi.ForVehicle(TeslaApi.Vehicle,vin)+"/command/"+command,request.Parameters);
+            var response = await SignedPost(vin,TeslaApi.ForVehicle(TeslaApi.Vehicle,vin)+"/command/"+command,request.Parameters);
             if (options.MqttEnabled && options.VerifyClimateCommands &&
                 response.ValueKind == JsonValueKind.Object &&
                 response.TryGetProperty("response", out var result) && result.ValueKind == JsonValueKind.Object &&
@@ -85,6 +85,15 @@ public sealed class VehicleOperations(TeslaClient tesla,CommandProxy signer,Tesl
             return response;
         } finally {_commandGate.Release();}
     }
+    private async Task<JsonElement> SignedPost(string vin,string path,object body) {
+        try { return await signer.Post(path,body); }
+        catch(ServiceError error) when(error.Status==400) {
+            tesla.ReportBadRequest(path.EndsWith("/fleet_telemetry_config",StringComparison.Ordinal)
+                ? "Fleet Telemetry" : "Command Proxy",vin);
+            throw;
+        }
+    }
+
     public object Capabilities() => new {
         commands=Commands.OrderBy(x=>x), reads=Reads.Keys,
         telemetryFields=VehicleFields.DefaultTelemetry(options.LocationEnabled),
@@ -118,13 +127,10 @@ public sealed class VehicleOperations(TeslaClient tesla,CommandProxy signer,Tesl
         if (!ca.Contains("-----BEGIN CERTIFICATE-----",StringComparison.Ordinal) || ca.Contains("PRIVATE KEY",StringComparison.Ordinal))
             throw new ServiceError(L10n.Get("telemetry_ca_invalid"));
         var selected=request.Fields ?? VehicleFields.DefaultTelemetry(options.LocationEnabled);
-        if (selected.Count is <1 or >300 || selected.Any(x=>!Regex.IsMatch(x.Key,"^[A-Za-z][A-Za-z0-9_]{0,80}$")||x.Value is <1 or >3600))
-            throw new ServiceError(L10n.Get("telemetry_fields_invalid"));
-        if (!options.LocationEnabled && selected.Keys.Any(VehicleFields.IsLocationField))
-            throw new ServiceError(L10n.Get("location_disabled"));
-        var fields=selected.ToDictionary(x=>x.Key,x=>new {interval_seconds=x.Value});
+        TelemetryCatalog.Validate(selected,options.LocationEnabled);
+        var fields=TelemetryCatalog.WireFields(selected);
         var config=new {hostname=options.TelemetryHost,port=options.TelemetryPort,ca,fields};
-        return await signer.Post(TeslaApi.Vehicles+"/fleet_telemetry_config",new{vins=new[]{vin},config});
+        return await SignedPost(vin,TeslaApi.Vehicles+"/fleet_telemetry_config",new{vins=new[]{vin},config});
     }
     public Task<JsonElement> DeleteTelemetry(string vin,bool confirmed) {
         TeslaClient.CheckVin(vin);

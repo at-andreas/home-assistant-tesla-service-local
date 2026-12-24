@@ -1,3 +1,9 @@
+## 0.3.11
+
+- Add model-specific package selection, saved SQLite profiles and the mandatory FSD distance threshold.
+- Show configuration errors next to the streaming controls and link untested models to GitHub issues.
+- Report upstream HTTP 400 errors over MQTT with observed firmware history.
+
 ## 0.3.10
 
 - Wake the MQTT publishing loop on climate and heater telemetry, including automatic changes.

@@ -1,7 +1,7 @@
 $ErrorActionPreference = 'Stop'
 Push-Location "$PSScriptRoot/.."
 try {
-    $baseline = @{ lines = 47.99; branches = 57.2 }
+    $baseline = @{ lines = 54.16; branches = 66.39 }
     $run = "artifacts/results/$([guid]::NewGuid())"
     dotnet tool restore
     if ($LASTEXITCODE) { throw 'Tool restore failed' }
