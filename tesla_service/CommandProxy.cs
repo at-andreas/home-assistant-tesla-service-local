@@ -19,6 +19,11 @@ public sealed class CommandProxy(TeslaClient tesla,TeslaOptions options,ILogger<
     public bool Ready { get { lock (_gate) return _http is not null && _process is { HasExited:false }; } }
     protected override async Task ExecuteAsync(CancellationToken stoppingToken) {
         if (!options.Configured) return;
+        // The bundled signer and private key permissions require a Unix host.
+        if (OperatingSystem.IsWindows()) {
+            logger.LogWarning("The bundled Tesla command proxy is unavailable on Windows.");
+            return;
+        }
         var folder = Directory.CreateTempSubdirectory("tesla-sign-").FullName;
         try {
             using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);

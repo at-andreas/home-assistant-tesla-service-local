@@ -70,6 +70,14 @@ public class ClimateFeedback {
         Assert.Equal(needsRead, Due(13, Read("passenger_temperature",passenger)));
     }
 
+    [Theory]
+    [InlineData("OFF", false)]
+    [InlineData("ON", true)]
+    public void LegacyWheelOffRequiresMeasuredOff(string measured, bool needsFallback) {
+        Track("remote_steering_wheel_heater_request", """{"on":false}""");
+        Assert.Equal(needsFallback, Due(13, Read("steering_wheel_heater", measured)));
+    }
+
     [Fact]
     public void WheelLevelUsesMeasuredLevel() {
         Track("remote_steering_wheel_heat_level_request", """{"level":2}""");
