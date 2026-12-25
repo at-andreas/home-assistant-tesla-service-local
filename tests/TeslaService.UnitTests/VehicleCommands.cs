@@ -27,7 +27,9 @@ public class VehicleCommands {
     [InlineData("hvac","off","auto_conditioning_stop","{}")]
     [InlineData("temp","21.5","set_temps","""{"driver_temp":21.5,"passenger_temp":21.5}""")]
     [InlineData("steering_wheel_heater","on","remote_steering_wheel_heater_request","""{"on":true}""")]
-    [InlineData("steering_wheel_heater","off","remote_steering_wheel_heater_request","""{"on":false}""")]
+    [InlineData("steering_wheel_heater","off","remote_steering_wheel_heat_level_request","""{"level":0}""")]
+    [InlineData("steering_wheel_heater","low","remote_steering_wheel_heat_level_request","""{"level":1}""")]
+    [InlineData("steering_wheel_heater","high","remote_steering_wheel_heat_level_request","""{"level":2}""")]
     public async Task ClimateUsesSignedVehicleRouteOnce(string key,string input,string name,string expected) {
         var (command,args) = MqttBridge.TranslateCommand(key,input);
         var result = await service.Command(Vin,command,new(args,true));

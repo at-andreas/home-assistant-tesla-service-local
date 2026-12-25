@@ -112,7 +112,9 @@ public sealed class TelemetryPipeline : IDisposable {
         Assert.Equal("low",sent[Root+"control/rear_left_seat_heater"]);
         Assert.Equal("medium",sent[Root+"control/rear_center_seat_heater"]);
         Assert.Equal("high",sent[Root+"control/rear_right_seat_heater"]);
-        Assert.Equal("on",sent[Root+"control/steering_wheel_heater"]);
+        Assert.Equal("high",sent[Root+"control/steering_wheel_heater"]);
+        Assert.Equal(new[]{"off","low","high"},Discovery("select","steering_wheel_heater")
+            .GetProperty("options").Deserialize<string[]>());
         Assert.Equal("heat_cool",sent[Root+"control/hvac"]);
         Assert.Equal("21.5",sent[Root+"control/temp"]);
         Assert.Equal("select.test_car_front_left_seat_heater",
@@ -290,6 +292,22 @@ public sealed class TelemetryPipeline : IDisposable {
         store.Put(key,new PollPlan(true,Vin,5,"live_when_online"));
         _=new TeslaClient(options,store);
         Assert.Equal(new PollPlan(true,Vin,30,"live_when_online"),store.Get<PollPlan>(key));
+    }
+
+    [Fact]
+    public async Task WheelLevelUpdatesBinarySensorAndControlWithoutRest() {
+        await Run();
+        foreach(var level in new[] {0,1,2,0}) {
+            Receive("HvacSteeringWheelHeatLevel",level.ToString());
+            await Run();
+            var heater=State("steering_wheel_heater");
+            Assert.Equal(level==0?"OFF":"ON",heater.GetProperty("value").GetString());
+            Assert.Equal("telemetry",heater.GetProperty("source").GetString());
+            Assert.Equal(new[]{"off","low","high"}[level],sent[Root+"control/steering_wheel_heater"]);
+        }
+        Receive("HvacSteeringWheelHeatLevel","-1");
+        await Run();
+        Assert.Equal("OFF",State("steering_wheel_heater").GetProperty("value").GetString());
     }
 
     public void Dispose() {

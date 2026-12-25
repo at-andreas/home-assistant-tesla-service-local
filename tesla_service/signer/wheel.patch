@@ -1,0 +1,17 @@
+diff --git a/pkg/proxy/command.go b/pkg/proxy/command.go
+index ebab09f..d9ece54 100644
+--- a/pkg/proxy/command.go
++++ b/pkg/proxy/command.go
+@@ -111,6 +111,12 @@ func ExtractCommandAction(ctx context.Context, command string, params RequestPar
+ 		return func(v *vehicle.Vehicle) error {
+ 			return v.AutoSeatAndClimate(ctx, []vehicle.SeatPosition{seat}, enabled)
+ 		}, nil
++	case "remote_steering_wheel_heat_level_request":
++		level, err := params.getNumber("level", true)
++		if err != nil || (level != 0 && level != 1 && level != 2) {
++			return nil, invalidParamError("level")
++		}
++		return func(v *vehicle.Vehicle) error { return v.SetWheelHeatLevel(ctx, int(level)) }, nil
+ 	case "remote_steering_wheel_heater_request":
+ 		on, err := params.getBool("on", true)
+ 		if err != nil {

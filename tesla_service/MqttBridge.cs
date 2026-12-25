@@ -269,6 +269,14 @@ public sealed class MqttBridge(TeslaOptions options,TeslaClient tesla,VehicleOpe
         // have been processed so that no block is skipped.
         if(snapshots.Length>0)_lastSnapshot=snapshots[^1].FetchedAt;
         foreach(var entry in _incoming.ToArray())if(_incoming.TryRemove(entry.Key,out var r))changed|=Merge(r);
+        // Fleet Telemetry reports the actual level, not a separate on/off signal.
+        // Merge also handles restored levels and preserves newer explicit REST readings.
+        if(_last.TryGetValue("steering_wheel_heat_level",out var level) &&
+            int.TryParse(level.Value,NumberStyles.None,CultureInfo.InvariantCulture,out var heat) &&
+            heat is >=0 and <=2 &&
+            (!_last.TryGetValue("steering_wheel_heater",out var heater) || heater.ObservedAt<level.ObservedAt))
+            changed|=Merge(new("steering_wheel_heater",L10n.GetEnglish("field_steering_wheel_heater"),
+                heat==0?"OFF":"ON",null,null,true,null,level.ObservedAt,level.Source));
         var status=tesla.GetConnectivity(vin);
         var telemetry=_telemetryConnection;
         if(telemetry!=null&&(status==null||telemetry.ObservedAt>status.ObservedAt))status=telemetry;
@@ -412,16 +420,15 @@ public sealed class MqttBridge(TeslaOptions options,TeslaClient tesla,VehicleOpe
         foreach(var b in new[]{("open_charge_port","Open charge port"),("close_charge_port","Close charge port"),
             ("honk_horn","Honk horn"),("flash_lights","Flash lights"),("open_front_trunk","Open front trunk"),("toggle_rear_trunk","Toggle rear trunk")})
             await PublishControl("button",b.Item1,b.Item2,new(){["command_topic"]=Topic("set/"+b.Item1),["payload_press"]="PRESS"},stop);
-        // The signed proxy supports on/off. Prefer the most recent measured value.
         var wheel=_last.GetValueOrDefault("steering_wheel_heater");
-        var levelReading=_last.GetValueOrDefault("steering_wheel_heat_level");
-        string? wheelState=wheel?.Value switch {"ON"=>"on","OFF"=>"off",_=>null};
-        if(levelReading!=null && (wheelState==null || levelReading.ObservedAt>wheel!.ObservedAt)
-            && int.TryParse(levelReading.Value,out var wheelLevel) && wheelLevel is >=0 and <=2)
-            wheelState=wheelLevel==0?"off":"on";
+        var wheelLevel=_last.GetValueOrDefault("steering_wheel_heat_level");
+        // A boolean alone cannot distinguish low from high.
+        var wheelState=wheel?.Value=="OFF" ? "off" : wheelLevel?.Value switch {
+            "1"=>"low", "2"=>"high", _=>null
+        };
         await PublishControl("select","steering_wheel_heater","Steering wheel heater",new(){
             ["state_topic"]=Topic("control/steering_wheel_heater"),["command_topic"]=Topic("set/steering_wheel_heater"),
-            ["options"]=new[]{"off","on"}},stop);
+            ["options"]=new[]{"off","low","high"}},stop);
         if(wheelState!=null)await PublishOnce(Topic("control/steering_wheel_heater"),wheelState,stop);
         if(Value("locked") is string locked) {
             await PublishControl("lock",LegacyIds.Suffix("lock"),L10n.GetEnglish("control_lock"),new(){["state_topic"]=Topic("control/lock"),["command_topic"]=Topic("set/lock"),["state_locked"]="LOCKED",["state_unlocked"]="UNLOCKED",["payload_lock"]="LOCK",["payload_unlock"]="UNLOCK"},stop);
@@ -486,7 +493,10 @@ public sealed class MqttBridge(TeslaOptions options,TeslaClient tesla,VehicleOpe
             case "flash_lights" when payload=="PRESS":command="flash_lights";break;
             case "open_front_trunk" when payload=="PRESS":command="actuate_trunk";parameters=new{which_trunk="front"};break;
             case "toggle_rear_trunk" when payload=="PRESS":command="actuate_trunk";parameters=new{which_trunk="rear"};break;
-            case "steering_wheel_heater" when payload is "off" or "on":
+            case "steering_wheel_heater" when payload is "off" or "low" or "high":
+                command="remote_steering_wheel_heat_level_request";
+                parameters=new{level=payload switch {"low"=>1,"high"=>2,_=>0}};break;
+            case "steering_wheel_heater" when payload=="on":
                 command="remote_steering_wheel_heater_request";parameters=new{on=payload=="on"};break;
             case "lock" when payload is "LOCK" or "UNLOCK":command=payload=="LOCK"?"door_lock":"door_unlock";break;
             case "port" when payload is "OPEN" or "CLOSE":command=payload=="OPEN"?"charge_port_door_open":"charge_port_door_close";break;

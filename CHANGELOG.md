@@ -1,3 +1,8 @@
+## 0.3.13
+
+- Support off, low and high via the MQTT select and a locally extended signed command proxy.
+- Keep the steering wheel heater binary sensor and control in sync with telemetry heat levels.
+
 ## 0.3.12
 
 - Detect the selected vehicle model and allow explicit overrides.

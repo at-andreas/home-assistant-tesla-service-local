@@ -1,8 +1,16 @@
-# Tesla Service 0.3.12
+# Tesla Service 0.3.13
 
 Tested with a **Tesla Model Y Long Range Premium (03/2026)**. The vehicle accepted the
 218-signal profile and the separate rear-drive profile. The 219-signal profile still needs
 vehicle verification. Acceptance does not guarantee a reading for every signal.
+
+## Steering wheel heating
+
+Include Seats and steering wheel when configuring telemetry. The MQTT select offers off, low
+and high. Existing panels detect these options and expose the third button automatically.
+The Docker build adds a level command to the pinned Tesla SDK. The action layout follows
+Teslemetry/python-tesla-fleet-api 1.5.0. Signing and transport remain in the Tesla SDK.
+Use with climate running. Vehicle acceptance still needs verification.
 
 ## Model Y telemetry and diagnostics
 
@@ -161,7 +169,7 @@ From 0.3.4, suggested entity IDs follow `<domain>.<entity_prefix>_<english-suffi
 
 ## Signed vehicle commands
 
-Pair the virtual key in the vehicle using the private UI link (`https://tesla.com/_ak/<app-domain>`), follow the Tesla app/vehicle prompts, then check Fleet status. The pinned official Vehicle Command Proxy 0.4.1 signs commands using the same P-256 private key. The local signer is loopback-only, using a distinct TLS certificate and certificate pinning. Every UI command requires explicit confirmation, with a second confirmation for sensitive operations. The exact support depends on firmware and the official SDK. There are no automatic retries.
+Pair the virtual key in the vehicle using the private UI link (`https://tesla.com/_ak/<app-domain>`), follow the Tesla app/vehicle prompts, then check Fleet status. The locally extended Vehicle Command Proxy 0.4.1 signs commands using the same P-256 private key. The local signer is loopback-only, using a distinct TLS certificate and certificate pinning. Every UI command requires explicit confirmation, with a second confirmation for sensitive operations. The exact support depends on firmware and the official SDK. There are no automatic retries.
 
 Enable `mqtt_controls: true` only after a manual signed command has succeeded. Depending on available data, the service exposes lock, charge-port cover, charging switch, sentry switch, charge limit/current, climate, seat heaters, wake and update controls. State updates are not optimistic. Retained and duplicate MQTT commands are ignored; commands do not automatically wake a sleeping vehicle. Use a properly secured local broker.
 

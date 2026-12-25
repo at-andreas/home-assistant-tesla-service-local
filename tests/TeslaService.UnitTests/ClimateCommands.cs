@@ -39,8 +39,18 @@ public class ClimateCommands {
     }
 
     [Theory]
+    [InlineData("off",0)]
+    [InlineData("low",1)]
+    [InlineData("high",2)]
+    public void WheelUsesSignedLevelCommand(string mode,int level) {
+        var (command,args)=MqttBridge.TranslateCommand("steering_wheel_heater",mode);
+        Assert.Equal("remote_steering_wheel_heat_level_request",command);
+        Assert.Equal(level,args.GetProperty("level").GetInt32());
+        CheckConfirmation(command,args,"steering_wheel_heat_level",level.ToString());
+    }
+
+    [Theory]
     [InlineData("on", true)]
-    [InlineData("off", false)]
     public void WheelUsesSignedBooleanCommand(string mode, bool enabled) {
         var (command, args) = MqttBridge.TranslateCommand("steering_wheel_heater", mode);
         Assert.Equal("remote_steering_wheel_heater_request", command);
@@ -69,7 +79,7 @@ public class ClimateCommands {
     [InlineData("rear_center_seat_heater", "4")]
     [InlineData("rear_left_seat_heater", "auto")]
     [InlineData("unknown_seat_heater", "high")]
-    [InlineData("steering_wheel_heater", "high")]
+    [InlineData("steering_wheel_heater", "medium")]
     public void InvalidCommandsNeverReachTransport(string topic, string payload) =>
         Assert.Throws<ServiceError>(() => MqttBridge.TranslateCommand(topic, payload));
 
